@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tilde-wallpapers",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // The site is static files. Only /api/* runs our code.
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "404-page"
+  },
+
+  // Counted per Cloudflare location and approximate, which is fine for keeping noise down.
+  // period can only be 10 or 60 seconds.
+  "ratelimits": [
+    { "name": "REPORT_LIMIT", "namespace_id": "7001", "simple": { "limit": 10, "period": 60 } },  // reports per visitor
+    { "name": "LOG_LIMIT", "namespace_id": "7002", "simple": { "limit": 60, "period": 60 } }      // log lines per kind of event, from everyone together
+  ],
+
+  // Keep our own log lines and as little else as possible. invocation_logs would store each visitor's address and headers.
+  // Cloudflare still puts the method, web address and its own request IDs beside each line, so drop anything after a "?".
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
+  }
+}

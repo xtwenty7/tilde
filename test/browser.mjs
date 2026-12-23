@@ -1,0 +1,112 @@
+/**
+ * Runs the real site, under the real Worker and the real headers, in a real Chrome.
+ *   npm run test:browser          needs Google Chrome. Set CHROME=/path/to/chrome if it isn't found.
+ */
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { readFile, mkdir, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { deflateSync, crc32 } from "node:zlib";
+
+const root = new URL("..", import.meta.url).pathname, OUT = root + "test/out/", PORT = 8799, U = `http://127.0.0.1:${PORT}`;
+const chrome = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => p && existsSync(p)); assert.ok(chrome, "Chrome not found. Set CHROME=/path/to/chrome");
+await rm(OUT, { recursive: true, force: true }); await mkdir(OUT, { recursive: true });
+const wd = spawn(process.execPath, [root + "node_modules/wrangler/bin/wrangler.js", "dev", "--port", PORT, "--ip", "127.0.0.1"], { cwd: root, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } }); let log = ""; wd.stdout.on("data", d => log += d); wd.stderr.on("data", d => log += d);
+for (let i = 0; i < 120 && !log.includes("Ready on"); i++) await new Promise(r => setTimeout(r, 500)); assert.ok(log.includes("Ready on"), log.slice(-2000));
+
+const b = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox", "--no-proxy-server", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const DEV = { mac: ["MacIntel", "macOS", 0], iphone: ["iPhone", null, 5], ipad: ["MacIntel", null, 5], windows: ["Win32", "Windows", 0] }; let failed = 0;
+const wait = (p, f, a) => p.waitForFunction(f, a, { timeout: 90000 });
+async function page(dev, opts = {}) {
+  const c = await b.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, ...opts }), p = await c.newPage(); p.bad = []; p.sent = [];
+  p.on("console", m => /Content Security Policy|TrustedHTML|Trusted Type/i.test(m.text()) && p.bad.push(m.text())); p.on("pageerror", e => p.bad.push("error: " + e.message)); p.on("request", r => p.sent.push(r)); p.on("dialog", d => { p.bad.push("dialog: " + d.message()); d.dismiss(); });
+  await p.addInitScript(([a, d, n]) => { Object.defineProperty(navigator, "platform", { get: () => a }); Object.defineProperty(navigator, "userAgentData", { get: () => d ? { platform: d } : undefined }); Object.defineProperty(navigator, "maxTouchPoints", { get: () => n }); addEventListener("securitypolicyviolation", e => console.error("Content Security Policy", e.violatedDirective, e.blockedURI, e.sample)); }, DEV[dev]);
+  return p;
+}
+const it = async (name, f) => { try { const x = await f(); console.log("ok   " + name + (x ? `  (${x})` : "")); } catch (e) { failed++; console.log("FAIL " + name + "\n     " + String(e.stack ?? e).split("\n").slice(0, 6).join("\n     ")); } };
+const said = p => p.locator("#say").textContent(), fix = n => root + "test/fixtures/" + n;
+const chunk = (k, d) => { const x = Buffer.alloc(12 + d.length); x.writeUInt32BE(d.length); x.write(k, 4, "latin1"); d.copy(x, 8); x.writeUInt32BE(crc32(x.subarray(4, 8 + d.length)), 8 + d.length); return x; };
+const png = (w, h, data) => { const i = Buffer.alloc(13); i.writeUInt32BE(w); i.writeUInt32BE(h, 4); i[8] = 1; return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", i), chunk("IDAT", data ?? deflateSync(Buffer.alloc(h * (1 + Math.ceil(w / 8))))), chunk("IEND", Buffer.alloc(0))]); };
+const pick = async (p, file, until) => { await p.evaluate(() => { document.getElementById("say").textContent = ""; }); await p.setInputFiles("#file", file); await wait(p, s => new RegExp(s).test(document.getElementById("say").textContent), until); };
+const DONE = "stays on this device";
+
+await it("every scene opens and offers its own file, and nothing breaks the policy", async () => {
+  const p = await page("mac"); await p.goto(U); await p.waitForTimeout(500);
+  for (const b of await p.locator(".pick").all()) { await b.click(); const h = await p.locator("[aria-expanded=true]+.more .get").getAttribute("href"); assert.equal((await p.request.head(U + "/" + h)).status(), 200, h); await wait(p, () => film.currentTime > 0); }
+  assert.equal(await p.locator(".pick").count(), 8); assert.ok(p.sent.every(r => r.url().startsWith(U) || r.url().startsWith("blob:"))); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("a downloaded wallpaper matches the checksum shown on the page", async () => {
+  const p = await page("mac"); await p.goto(U + "/#dead-stare"); const [d] = await Promise.all([p.waitForEvent("download"), p.click("[aria-expanded=true]+.more .get")]); assert.equal(d.suggestedFilename(), "Dead Stare - Tilde.mp4");
+  const sum = createHash("sha256").update(await readFile(await d.path())).digest("hex"); await p.click("#sums summary"); assert.equal(await p.locator("#prints li", { hasText: "Dead Stare" }).locator(".hash").textContent(), sum); await p.context().close(); return sum.slice(0, 16) + "…";
+});
+
+await it("PROOF: hidden details in a photo don't reach the saved wallpaper", async () => {
+  const p = await page("mac"), marks = /CANARY|Exif\0\0|http:\/\/ns\.adobe|xmpmeta|GPS|2026:12:23/, out = [];
+  for (const f of ["gps.jpg", "gps.png", "gps.webp"]) {
+    const src = await readFile(fix(f), "latin1"), hits = src.match(/CANARY-[a-z-]+/g).length; assert.ok(hits > 7, "the test picture should be full of details");
+    await p.goto(U + "/?" + f + "#make"); await pick(p, fix(f), DONE); await p.locator("#sizes label", { hasText: "Half size" }).click();
+    const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); await d.saveAs(OUT + f + ".mp4"); const v = await readFile(OUT + f + ".mp4");
+    assert.equal(v.toString("latin1", 4, 8), "ftyp"); assert.ok(v.length > 50000, "the video is empty"); assert.ok(!marks.test(v.toString("latin1")), f); assert.ok(!marks.test(v.toString("utf16le"))); for (const box of ["udta", "meta", "uuid", "Exif"]) assert.ok(!v.subarray(0, v.indexOf("mdat")).includes(box), `${f} has a ${box} box`);
+    await wait(p, () => document.getElementById("own-print")); assert.equal(await p.locator("#own-print .hash").textContent(), createHash("sha256").update(v).digest("hex")); out.push(`${f}: ${hits} in, 0 out`);
+  }
+  assert.deepEqual(p.bad, []); await p.context().close(); return out.join(", ");
+});
+
+await it("PROOF: the same for a still, on an iPhone", async () => {
+  const p = await page("iphone", { viewport: { width: 402, height: 780 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 3 }); await p.goto(U + "/#make"); await pick(p, fix("gps.jpg"), DONE); const [d] = await Promise.all([p.waitForEvent("download"), p.click("#save")]); await d.saveAs(OUT + "still.png"); const v = await readFile(OUT + "still.png");
+  assert.deepEqual([v.readUInt32BE(16), v.readUInt32BE(20)], [1206, 2622]); const kinds = []; for (let at = 8; at < v.length; at += 12 + v.readUInt32BE(at)) kinds.push(v.toString("latin1", at + 4, at + 8)); assert.ok(kinds.every(k => ["IHDR", "sRGB", "gAMA", "cHRM", "sBIT", "IDAT", "IEND"].includes(k)), [...new Set(kinds)].join()); assert.ok(!v.includes("CANARY")); assert.deepEqual(p.bad, []); await p.context().close(); return d.suggestedFilename();
+});
+
+await it("bad files get a clear answer before they're opened, and only the reason is reported", async () => {
+  const p = await page("mac"); let opened = 0; await p.exposeFunction("__opened", () => opened++); await p.addInitScript(() => { const o = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = function () { if (this.src.startsWith("blob:")) __opened(); return o.call(this); }; });
+  await p.goto(U + "/#make"); await wait(p, () => cv.width > 300);
+  const cases = [["a bomb: 50,000 by 50,000 in 200 bytes", { name: "CANARY-bomb.png", mimeType: "image/png", buffer: png(50000, 50000, deflateSync(Buffer.alloc(99))) }, "too big or too small"], ["a script called a photo", { name: "CANARY.jpg", mimeType: "image/jpeg", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>') }, "isn't a picture"], ["31 MB", { name: "CANARY-big.png", mimeType: "image/png", buffer: Buffer.concat([png(100, 100), Buffer.alloc(31 * 1024 * 1024)]) }, "over 30 MB"], ["nothing", { name: "CANARY-empty.png", mimeType: "image/png", buffer: Buffer.alloc(0) }, "empty"], ["cut short", { name: "CANARY-cut.jpg", mimeType: "image/jpeg", buffer: (await readFile(fix("gps.jpg"))).subarray(0, 100) }, "damaged"]];
+  for (const [what, f, answer] of cases) await pick(p, f, answer).catch(async e => { throw new Error(`${what}: page said "${await said(p)}"`); });
+  assert.equal(opened, 0, "a refused file was handed to the decoder"); await p.waitForTimeout(400);
+  const posts = p.sent.filter(r => r.method() !== "GET"); assert.deepEqual(posts.map(r => r.postData()), ["invalid_dimensions", "bad_magic_bytes", "file_too_large", "file_empty", "bad_header"].map(code => JSON.stringify({ v: 1, code }))); for (const r of posts) { assert.equal((await r.response()).status(), 204); assert.equal(r.url(), U + "/api/report"); }
+  await pick(p, fix("gps.jpg"), DONE); assert.equal(opened, 1); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("a real 49-megapixel picture still works", async () => { const p = await page("mac"); await p.goto(U + "/#make"); const buffer = png(8064, 6048), t = Date.now(); await pick(p, { name: "big.png", mimeType: "image/png", buffer }, DONE); await p.context().close(); return `${((Date.now() - t) / 1000).toFixed(1)} s without a graphics chip`; });
+
+await it("nasty names and words stay text", async () => {
+  const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, { name: '"><img src=x onerror=alert(document.domain)>.jpg', mimeType: "image/jpeg", buffer: await readFile(fix("gps.jpg")) }, DONE);
+  await p.fill("[name=note]", "<img src=x onerror=alert(1)><script>alert(2)</script>"); await p.locator("#sizes label", { hasText: "Half size" }).click(); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); await wait(p, () => document.getElementById("own-print"));
+  assert.equal(d.suggestedFilename(), "img src x onerror alert document domain - Tilde.mp4"); assert.equal(await p.locator("img, script:not([src])").count(), 0); assert.deepEqual(p.bad, []);
+  const blocked = await p.evaluate(() => { try { document.body.insertAdjacentHTML("beforeend", "<b>x</b>"); return "allowed"; } catch (e) { return e.name; } }); assert.equal(blocked, "TypeError", "the browser itself should refuse HTML from text"); await p.context().close(); return d.suggestedFilename();
+});
+
+await it("everything stops when the tab or window isn't in use, and a save carries on", async () => {
+  const p = await page("mac"); await p.addInitScript(() => { let f = true; window.__focus = on => { f = on; dispatchEvent(new Event(on ? "focus" : "blur")); }; document.hasFocus = () => f; window.__frames = 0; const d = WebGL2RenderingContext.prototype.drawArrays; WebGL2RenderingContext.prototype.drawArrays = function (...a) { window.__frames++; return d.apply(this, a); }; });
+  await p.goto(U + "/#quicksilver"); await wait(p, () => film.currentTime > .3); await p.evaluate(() => __focus(false)); await wait(p, () => film.paused); const t = await p.evaluate(() => film.currentTime); await p.waitForTimeout(700); assert.equal(await p.evaluate(() => film.currentTime), t); await p.evaluate(() => __focus(true)); await wait(p, () => !film.paused);
+  await p.evaluate(() => { document.getElementById("desk").scrollIntoView(); for (let i = 0; i < 6; i++) __focus(i % 2 === 1); }); await wait(p, () => desk.currentTime > .2 && film.paused); assert.equal(await p.locator("#fname").textContent(), "Quicksilver - Tilde.mp4"); await p.evaluate(() => __focus(false)); await wait(p, () => desk.paused); await p.evaluate(() => { __focus(true); scrollTo(0, 0); }); await wait(p, () => desk.paused && !film.paused); assert.deepEqual(p.bad, []);
+  await p.click("#own"); await pick(p, fix("gps.jpg"), DONE); const drawn = async () => { const a = await p.evaluate(() => __frames); await p.waitForTimeout(1500); return await p.evaluate(() => __frames) - a; }; const on = await drawn(); await p.evaluate(() => __focus(false)); await p.waitForTimeout(250); const off = await drawn(); assert.ok(on > 5, `only ${on} frames while focused`); assert.equal(off, 0);
+  await p.locator("#sizes label", { hasText: "Half size" }).click(); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); assert.ok(d); assert.equal(await p.evaluate(() => document.hasFocus()), false); await p.context().close(); return `${on} frames in 1.5 s with focus, ${off} without`;
+});
+
+await it("Windows, iPad and iPhone get something they can use, and no dead ends", async () => {
+  for (const [dev, o, shape] of [["windows", { viewport: { width: 1536, height: 730 } }, "wide"], ["ipad", { viewport: { width: 1180, height: 790 }, screen: { width: 1180, height: 820 } }, "wide"], ["iphone", { viewport: { width: 402, height: 780 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 2 }, "tall"]]) {
+    const p = await page(dev, o); await p.goto(U + "/#drift"); assert.equal(await p.locator('a[href$=".mp4"]:visible').count(), 0); const [d] = await Promise.all([p.waitForEvent("download"), p.click("[aria-expanded=true]+.more .get")]); assert.equal(d.suggestedFilename(), "Drift - Tilde.jpg"); assert.equal((await readFile(await d.path())).equals(await readFile(`${root}public/stills/drift-${shape}.jpg`)), true, dev);
+    assert.ok(await p.locator(".away").isVisible()); assert.ok(await p.locator("#send").isVisible()); assert.ok(!await p.locator(".onmac").isVisible()); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, dev + " scrolls sideways"); assert.deepEqual(p.bad, []); await p.context().close();
+  }
+});
+
+await it("the maker keeps working: size choice, cancel, back, letters, paused", async () => {
+  const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, fix("tiny.avif"), DONE); assert.match(await p.locator("#save").textContent(), /1280 × 720|1280 × 800/); await p.locator("#sizes label", { hasText: "Half size" }).click(); await wait(p, () => /640 ×/.test(document.getElementById("save").textContent)); await p.locator("#knobs label", { hasText: "Letters" }).click(); await p.locator("#sizes label", { hasText: "Full size" }).click();
+  await p.click("#save"); await wait(p, () => /Saving [1-9]/.test(document.getElementById("save").textContent)); await p.click("#stop"); await wait(p, () => /^Save \d/.test(document.getElementById("save").textContent)); await p.click("#back"); assert.ok(await p.locator("#list").isVisible()); assert.equal(await p.evaluate(() => location.hash), ""); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("the live endpoint refuses the wrong things and slows down a flood", async () => {
+  const send = (o = {}) => fetch(U + "/api/report", { method: "POST", body: '{"v":1,"code":"file_empty"}', ...o, headers: { "Content-Type": "application/json", Origin: U, "User-Agent": "CANARY-agent", ...o.headers } }).then(r => r.status);
+  await new Promise(r => setTimeout(r, 61000)); assert.equal(await send({ headers: { Origin: "https://evil.example" } }), 403); assert.equal(await send({ body: "x".repeat(5000) }), 413); assert.equal(await send({ body: '{"v":1,"code":"CANARY"}' }), 400); assert.equal(await send(), 204);
+  const all = []; for (let i = 0; i < 30; i++) all.push(await send()); assert.ok(all.includes(429)); assert.equal(all.at(-1), 429); return `${all.filter(s => s === 204).length} accepted, ${all.filter(s => s === 429).length} refused`;
+});
+
+await it("the log has reasons in it and nothing else", async () => {
+  const lines = [...log.matchAll(/\{"t":"[^\n]*?"\}/g)].map(m => JSON.parse(m[0])); assert.ok(lines.length > 8, log.slice(-1500)); for (const l of lines) assert.deepEqual(Object.keys(l), ["t", "level", "event", "code"]); assert.ok(!/CANARY|127\.0\.0\.1:\d+.*agent/i.test(log)); return [...new Set(lines.map(l => `${l.event}:${l.code}`))].join(", ");
+});
+
+await b.close(); wd.kill(); console.log(failed ? `\n${failed} failed` : "\nAll good"); process.exit(failed ? 1 : 0);

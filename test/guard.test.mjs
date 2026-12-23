@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { deflateSync, crc32 } from "node:zlib";
+import { readFile } from "node:fs/promises";
+import { inspect, sniff, checkSize, safeName, safeNote, Rejected, REASONS, LIMITS } from "../public/js/guard.js";
+
+const fix = async n => new Uint8Array(await readFile(new URL(`fixtures/${n}`, import.meta.url)));
+const says = code => e => e instanceof Rejected && e.code === code;
+const chunk = (kind, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length); b.write(kind, 4, "latin1"); data.copy(b, 8); b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length); return b; };
+export const png = (w, h, depth = 1, colour = 0) => { const i = Buffer.alloc(13); i.writeUInt32BE(w >>> 0); i.writeUInt32BE(h >>> 0, 4); i[8] = depth; i[9] = colour; return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", i), chunk("IDAT", deflateSync(Buffer.alloc(64))), chunk("IEND", Buffer.alloc(0))]); };
+
+test("reads the true type and size of every kind it accepts", async () => {   // tiny.heic is 64 by 40 inside a padded 64 by 64 block. The guard counts the block, because that's what gets decoded
+  for (const [f, type, w, h] of [["gps.jpg", "image/jpeg", 640, 400], ["progressive.jpg", "image/jpeg", 64, 40], ["gps.png", "image/png", 640, 400], ["gps.webp", "image/webp", 640, 400], ["lossy.webp", "image/webp", 64, 40], ["lossless.webp", "image/webp", 64, 40], ["alpha.webp", "image/webp", 64, 40], ["tiny.heic", "image/heic", 64, 64], ["tiny.avif", "image/avif", 64, 40], ["grid.heic", "image/heic", 1100, 700]])
+    assert.deepEqual(await inspect(new Blob([await fix(f)])), { type, width: w, height: h }, f);
+});
+
+test("goes by the bytes, not the name or the claimed type", async () => {
+  const jpg = await fix("gps.jpg");
+  assert.equal((await inspect(new File([jpg], "holiday.png", { type: "image/svg+xml" }))).type, "image/jpeg");
+  for (const [what, bytes] of [["svg", '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'], ["html", "<!doctype html><script>alert(1)</script>"], ["gif", "GIF89a\x01\0\x01\0"], ["pdf", "%PDF-1.7"], ["zip", "PK\x03\x04"], ["bmp", "BM000000"], ["tiff", "II*\0"], ["mp4", "\0\0\0\x18ftypisom\0\0\0\0isom"], ["exe", "MZ\x90\0"], ["almost a jpeg", "\xff\xd8"], ["one byte", "x"]])
+    await assert.rejects(inspect(new File([Buffer.from(bytes, "latin1")], "cat.jpg", { type: "image/jpeg" })), says("bad_magic_bytes"), what);
+});
+
+test("refuses empty and oversized files without reading them", async () => {
+  await assert.rejects(inspect(new Blob([])), says("file_empty")); await assert.rejects(inspect(null), says("file_empty"));
+  let read = 0; const huge = { size: LIMITS.maxBytes + 1, slice() { read++; throw new Error("should not be read"); } };
+  await assert.rejects(inspect(huge), says("file_too_large")); assert.equal(read, 0);
+});
+
+test("refuses decompression bombs from the header alone", async () => {
+  for (const [w, h] of [[50000, 50000], [12001, 100], [100, 12001], [8000, 8000], [0, 100], [100, 0], [15, 15], [0xffffffff, 0xffffffff]]) await assert.rejects(inspect(new Blob([png(w, h)])), says("invalid_dimensions"), `${w}x${h}`);
+  const jpg = Buffer.from(await fix("gps.jpg")); let at = 2; while (jpg[at + 1] < 0xc0 || jpg[at + 1] > 0xc2) at += 2 + jpg.readUInt16BE(at + 2);
+  jpg.writeUInt16BE(65535, at + 5); jpg.writeUInt16BE(65535, at + 7); await assert.rejects(inspect(new Blob([jpg])), says("invalid_dimensions"));
+  const webp = Buffer.from(await fix("alpha.webp")); webp.fill(0xff, 24, 30); await assert.rejects(inspect(new Blob([webp])), says("invalid_dimensions"));
+  const heic = Buffer.from(await fix("tiny.heic")), i = heic.indexOf("ispe"); heic.writeUInt32BE(60000, i + 8); heic.writeUInt32BE(60000, i + 12); await assert.rejects(inspect(new Blob([heic])), says("invalid_dimensions"));
+});
+
+test("accepts a 48-megapixel phone photo and stops just past the limit", () => {
+  checkSize(8064, 6048); checkSize(12000, 4166); assert.throws(() => checkSize(12000, 4167), says("invalid_dimensions")); assert.throws(() => checkSize(NaN, 10), says("invalid_dimensions"));
+});
+
+test("a header built to loop for ever runs out of turns", async () => {
+  const loop = Buffer.concat([Buffer.from([0xff, 0xd8]), ...Array(5000).fill(Buffer.from([0xff, 0xe0, 0, 2]))]); await assert.rejects(inspect(new Blob([loop])), says("bad_header"));
+  const pad = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(5000, 0xff)]); await assert.rejects(inspect(new Blob([pad])), says("bad_header"));
+});
+
+test("20,000 damaged files: always a clean yes or no, never a crash", async () => {
+  let seed = 7; const rnd = n => (seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9 | 0, (seed >>> 0) % n);
+  const all = await Promise.all(["gps.jpg", "progressive.jpg", "gps.png", "lossy.webp", "lossless.webp", "alpha.webp", "tiny.heic", "tiny.avif", "grid.heic"].map(fix)); let yes = 0, no = 0;
+  for (let i = 0; i < 20000; i++) {
+    const b = Uint8Array.from(all[i % all.length].subarray(0, 2048)); for (let k = 1 + rnd(6); k--;) b[rnd(Math.min(b.length, 420))] = rnd(256);
+    try { const r = await inspect(new Blob([rnd(3) ? b : b.subarray(0, rnd(b.length))])); checkSize(r.width, r.height); yes++; } catch (e) { assert.ok(e instanceof Rejected && Object.hasOwn(REASONS, e.code), String(e?.stack ?? e)); no++; }
+  }
+  assert.ok(yes > 100 && no > 1000, `${yes} yes, ${no} no`);
+});
+
+test("names and words are reduced to something harmless", () => {
+  assert.equal(safeName('"><img src=x onerror=alert(1)>.png'), "img src x onerror alert 1"); assert.equal(safeName("../../etc/passwd"), "My wallpaper"); assert.equal(safeName("IMG_0042.HEIC"), "IMG_0042"); assert.equal(safeName(""), "My wallpaper");
+  assert.equal(safeName("夜の猫.jpg"), "夜の猫"); assert.equal(safeName("a\u202Egpj.exe"), "a gpj"); assert.ok(safeName("x".repeat(500) + ".png").length <= LIMITS.maxName);
+  assert.equal(safeNote("  hi\u0000\u202E there\n"), "hi  there"); assert.equal([...safeNote("🌙".repeat(400))].length, LIMITS.maxNote);
+});
+
+test("sniff copes with anything", () => { for (let n = 0; n < 40; n++) assert.equal(sniff(new Uint8Array(n)), null); });

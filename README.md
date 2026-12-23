@@ -1,0 +1,70 @@
+# Tilde
+
+Free live wallpapers for Mac, drawn entirely in letters, and a maker that turns your own picture into one. Live at https://tilde-wallpapers.tilde-live.workers.dev/
+
+- **Eight scenes**, 3456 × 2234 MP4, all free.
+- **Make your own** runs in the browser. Pictures are never uploaded.
+- **Not on a Mac?** You can save any scene, or your own picture, as a still.
+
+It's also a security exercise: a small real site, hardened on purpose, so it can be tested and written about. [ARCHITECTURE.md](ARCHITECTURE.md) has the trust boundary, the threats and what's deliberately left open. [SECURITY.md](SECURITY.md) says how to report a problem.
+
+The scenes, the site and the tests were built with Claude.
+
+## Run it
+
+You need [Node](https://nodejs.org) 22 or newer.
+
+```sh
+npm install
+npm run dev            # the real Worker and headers, on your own machine
+npm test               # 30 checks, a few seconds
+npm run test:browser   # the whole site in Chrome, about three minutes
+```
+
+To check the live site from outside, the way an attacker would: `python3 tests/abuse_checks.py`
+
+## Put it online
+
+```sh
+npx wrangler login     # once. Opens Cloudflare in your browser
+npm run deploy         # runs the tests, then publishes
+```
+
+If Wrangler says the Worker was last changed in the dashboard, that's the old drag-and-drop upload. Answer yes to replace it.
+
+## Change things
+
+| To do this | Do this |
+| --- | --- |
+| Swap or add a download | Put it in `public/wallpapers` or `public/stills`, then `npm run manifest` to redo the checksums |
+| Change the drawing engine | Edit `engine/engine.js`, then `npm run build` |
+| Point security.txt at your repo | `npm run set-repo -- owner/repo`, then turn on private vulnerability reporting in the repo's settings |
+| See what's being blocked | Cloudflare dashboard, Workers, tilde-wallpapers, Observability. Or `npx wrangler tail` |
+| Charge for an export later | Change `access` in `public/js/exports.js`, and read the next section first |
+
+## About charging for "Make your own"
+
+Every save already goes through one function, `authorize` in `public/js/exports.js`, so locking an export is a one-word change and the page already handles "no".
+
+**That lock would be easy to get past.** The maker runs in the visitor's own browser, so they can edit the page and skip the check. It's fine for being clear about what's paid, and it isn't enforcement. Real enforcement needs a server to do something the browser can't do alone. The options are in [ARCHITECTURE.md](ARCHITECTURE.md#charging-for-exports-later).
+
+## What's here
+
+```
+public/          everything visitors can fetch
+  _headers       security headers, applied by Cloudflare
+  js/guard.js    checks a picture before the browser opens it
+  js/maker.js    "Make your own"
+  js/exports.js  the one gate for exports
+  js/report.js   sends one word when something fails
+  js/bits.js     built from engine/
+src/worker.js    the only code that runs on the server: POST /api/report
+engine/          the picture engine, and the libraries it bundles
+scripts/         checksums, build, set-repo
+test/            unit tests, browser tests, test pictures
+tests/           abuse_checks.py, which runs against the live site
+```
+
+## Licences
+
+No licence has been chosen for Tilde's own code and scenes yet, so all rights are reserved. mp4-muxer is MIT (`engine/mp4-muxer.LICENSE`). Geist and JetBrains Mono are under the SIL Open Font License (`public/fonts/LICENSES.txt`). The opening scene is made from a photo by David Werbrouck on Unsplash.
