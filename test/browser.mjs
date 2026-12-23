@@ -31,6 +31,7 @@ const chunk = (k, d) => { const x = Buffer.alloc(12 + d.length); x.writeUInt32BE
 const png = (w, h, data) => { const i = Buffer.alloc(13); i.writeUInt32BE(w); i.writeUInt32BE(h, 4); i[8] = 1; return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", i), chunk("IDAT", data ?? deflateSync(Buffer.alloc(h * (1 + Math.ceil(w / 8))))), chunk("IEND", Buffer.alloc(0))]); };
 const pick = async (p, file, until) => { await p.evaluate(() => { document.getElementById("say").textContent = ""; }); await p.setInputFiles("#file", file); await wait(p, s => new RegExp(s).test(document.getElementById("say").textContent), until); };
 const DONE = "stays on this device";
+const size = async (p, name) => { if (!await p.evaluate(() => extra.open)) await p.click("#extra summary"); await p.locator("#sizes label", { hasText: name }).click(); };
 
 await it("every scene opens and offers its own file, and nothing breaks the policy", async () => {
   const p = await page("mac"); await p.goto(U); await p.waitForTimeout(500);
@@ -47,7 +48,7 @@ await it("PROOF: hidden details in a photo don't reach the saved wallpaper", asy
   const p = await page("mac"), marks = /CANARY|Exif\0\0|http:\/\/ns\.adobe|xmpmeta|GPS|2026:12:23/, out = [];
   for (const f of ["gps.jpg", "gps.png", "gps.webp"]) {
     const src = await readFile(fix(f), "latin1"), hits = src.match(/CANARY-[a-z-]+/g).length; assert.ok(hits > 7, "the test picture should be full of details");
-    await p.goto(U + "/?" + f + "#make"); await pick(p, fix(f), DONE); await p.locator("#sizes label", { hasText: "Half size" }).click();
+    await p.goto(U + "/?" + f + "#make"); await pick(p, fix(f), DONE); await size(p, "Half");
     const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); await d.saveAs(OUT + f + ".mp4"); const v = await readFile(OUT + f + ".mp4");
     assert.equal(v.toString("latin1", 4, 8), "ftyp"); assert.ok(v.length > 50000, "the video is empty"); assert.ok(!marks.test(v.toString("latin1")), f); assert.ok(!marks.test(v.toString("utf16le"))); for (const box of ["udta", "meta", "uuid", "Exif"]) assert.ok(!v.subarray(0, v.indexOf("mdat")).includes(box), `${f} has a ${box} box`);
     await wait(p, () => document.getElementById("own-print")); assert.equal(await p.locator("#own-print .hash").textContent(), createHash("sha256").update(v).digest("hex")); out.push(`${f}: ${hits} in, 0 out`);
@@ -62,7 +63,7 @@ await it("PROOF: the same for a still, on an iPhone", async () => {
 
 await it("bad files get a clear answer before they're opened, and only the reason is reported", async () => {
   const p = await page("mac"); let opened = 0; await p.exposeFunction("__opened", () => opened++); await p.addInitScript(() => { const o = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = function () { if (this.src.startsWith("blob:")) __opened(); return o.call(this); }; });
-  await p.goto(U + "/#make"); await wait(p, () => cv.width > 300);
+  await p.goto(U + "/#make"); await wait(p, () => !drop.hidden);
   const cases = [["a bomb: 50,000 by 50,000 in 200 bytes", { name: "CANARY-bomb.png", mimeType: "image/png", buffer: png(50000, 50000, deflateSync(Buffer.alloc(99))) }, "too big or too small"], ["a script called a photo", { name: "CANARY.jpg", mimeType: "image/jpeg", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>') }, "isn't a picture"], ["31 MB", { name: "CANARY-big.png", mimeType: "image/png", buffer: Buffer.concat([png(100, 100), Buffer.alloc(31 * 1024 * 1024)]) }, "over 30 MB"], ["nothing", { name: "CANARY-empty.png", mimeType: "image/png", buffer: Buffer.alloc(0) }, "empty"], ["cut short", { name: "CANARY-cut.jpg", mimeType: "image/jpeg", buffer: (await readFile(fix("gps.jpg"))).subarray(0, 100) }, "damaged"]];
   for (const [what, f, answer] of cases) await pick(p, f, answer).catch(async e => { throw new Error(`${what}: page said "${await said(p)}"`); });
   assert.equal(opened, 0, "a refused file was handed to the decoder"); await p.waitForTimeout(400);
@@ -74,7 +75,7 @@ await it("a real 49-megapixel picture still works", async () => { const p = awai
 
 await it("nasty names and words stay text", async () => {
   const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, { name: '"><img src=x onerror=alert(document.domain)>.jpg', mimeType: "image/jpeg", buffer: await readFile(fix("gps.jpg")) }, DONE);
-  await p.fill("[name=note]", "<img src=x onerror=alert(1)><script>alert(2)</script>"); await p.locator("#sizes label", { hasText: "Half size" }).click(); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); await wait(p, () => document.getElementById("own-print"));
+  await p.click("#extra summary"); await p.fill("[name=note]", "<img src=x onerror=alert(1)><script>alert(2)</script>"); await size(p, "Half"); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); await wait(p, () => document.getElementById("own-print"));
   assert.equal(d.suggestedFilename(), "img src x onerror alert document domain - Tilde.mp4"); assert.equal(await p.locator("img, script:not([src])").count(), 0); assert.deepEqual(p.bad, []);
   const blocked = await p.evaluate(() => { try { document.body.insertAdjacentHTML("beforeend", "<b>x</b>"); return "allowed"; } catch (e) { return e.name; } }); assert.equal(blocked, "TypeError", "the browser itself should refuse HTML from text"); await p.context().close(); return d.suggestedFilename();
 });
@@ -84,7 +85,7 @@ await it("everything stops when the tab or window isn't in use, and a save carri
   await p.goto(U + "/#quicksilver"); await wait(p, () => film.currentTime > .3); await p.evaluate(() => __focus(false)); await wait(p, () => film.paused); const t = await p.evaluate(() => film.currentTime); await p.waitForTimeout(700); assert.equal(await p.evaluate(() => film.currentTime), t); await p.evaluate(() => __focus(true)); await wait(p, () => !film.paused);
   await p.evaluate(() => { document.getElementById("desk").scrollIntoView(); for (let i = 0; i < 6; i++) __focus(i % 2 === 1); }); await wait(p, () => desk.currentTime > .2 && film.paused); assert.equal(await p.locator("#fname").textContent(), "Quicksilver - Tilde.mp4"); await p.evaluate(() => __focus(false)); await wait(p, () => desk.paused); await p.evaluate(() => { __focus(true); scrollTo(0, 0); }); await wait(p, () => desk.paused && !film.paused); assert.deepEqual(p.bad, []);
   await p.click("#own"); await pick(p, fix("gps.jpg"), DONE); const drawn = async () => { const a = await p.evaluate(() => __frames); await p.waitForTimeout(1500); return await p.evaluate(() => __frames) - a; }; const on = await drawn(); await p.evaluate(() => __focus(false)); await p.waitForTimeout(250); const off = await drawn(); assert.ok(on > 5, `only ${on} frames while focused`); assert.equal(off, 0);
-  await p.locator("#sizes label", { hasText: "Half size" }).click(); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); assert.ok(d); assert.equal(await p.evaluate(() => document.hasFocus()), false); await p.context().close(); return `${on} frames in 1.5 s with focus, ${off} without`;
+  await size(p, "Half"); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); assert.ok(d); assert.equal(await p.evaluate(() => document.hasFocus()), false); await p.context().close(); return `${on} frames in 1.5 s with focus, ${off} without`;
 });
 
 await it("Windows, iPad and iPhone get something they can use, and no dead ends", async () => {
@@ -95,12 +96,12 @@ await it("Windows, iPad and iPhone get something they can use, and no dead ends"
 });
 
 await it("the maker keeps working: size choice, cancel, back, letters, paused", async () => {
-  const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, fix("tiny.avif"), DONE); assert.match(await p.locator("#save").textContent(), /1280 × 720|1280 × 800/); await p.locator("#sizes label", { hasText: "Half size" }).click(); await wait(p, () => /640 ×/.test(document.getElementById("save").textContent)); await p.locator("#knobs label", { hasText: "Letters" }).click(); await p.locator("#sizes label", { hasText: "Full size" }).click();
+  const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, fix("tiny.avif"), DONE); assert.match(await p.locator("#save").textContent(), /1280 × 720|1280 × 800/); await size(p, "Half"); await wait(p, () => /640 ×/.test(document.getElementById("save").textContent)); await p.locator("#knobs label", { hasText: "Letters" }).click(); await size(p, "Full");
   await p.click("#save"); await wait(p, () => /Drawing [1-9]/.test(document.getElementById("save").textContent)); await p.click("#stop"); await wait(p, () => /^Download \d/.test(document.getElementById("save").textContent)); await p.click("#back"); assert.ok(await p.locator("#list").isVisible()); assert.equal(await p.evaluate(() => location.hash), ""); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
 await it("a picture can be taken away again, and the next one starts clean", async () => {
-  const p = await page("mac"); await p.goto(U + "/#make"); await wait(p, () => cv.width > 300); assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#knobs").isVisible()); assert.ok(!await p.locator("#remove").isVisible());
+  const p = await page("mac"); await p.goto(U + "/#make"); await wait(p, () => !drop.hidden); assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#knobs").isVisible()); assert.ok(!await p.locator("#remove").isVisible());
   await pick(p, fix("gps.jpg"), DONE); assert.ok(!await p.locator("#drop").isVisible()); assert.ok(await p.locator("#save").isVisible()); await p.locator("[name=depth]").fill("90"); await p.locator("[name=zoom]").fill("80"); await p.click("#remove");
   assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#save").isVisible()); assert.equal(await p.evaluate(() => file.files.length), 0); assert.equal(await p.locator("[name=zoom]").inputValue(), "0");
   await pick(p, fix("gps.jpg"), DONE); assert.ok(await p.locator("#save").isVisible(), "the same picture can be chosen again"); assert.equal(await p.locator("[name=depth]").inputValue(), "90", "the look is kept");
@@ -111,8 +112,8 @@ await it("a picture can be taken away again, and the next one starts clean", asy
 await it("nothing pinned covers a control or a scene at any medium or wide window size", async () => {
   const sizes = [[690, 900], [857, 990], [900, 720], [1000, 1300], [1024, 768], [1280, 700], [1512, 860], [1728, 1000]];
   for (const [width, height] of sizes) { const p = await page("mac", { viewport: { width, height } });
-    for (const hash of ["#lantern-boat", "#make"]) { await p.goto(U + "/?" + hash.slice(1) + hash); if (hash === "#make") await pick(p, fix("gps.jpg"), DONE); else await p.waitForTimeout(300);
-      const bad = await p.evaluate(async () => { const out = new Set(), els = [...document.querySelectorAll("#knobs input, #save, #back, #remove, .pick, .more .get, h1")]; for (let y = 0; y <= stage.offsetHeight; y += 45) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width) continue; for (const f of [.15, .85]) { const Y = r.top + r.height * f; if (Y < 0 || Y > innerHeight - 1) continue; const t = document.elementFromPoint(r.left + Math.min(r.width / 2, 60), Y); if (!(t && (t === e || e.contains(t) || t.contains(e) || t.closest("label")?.contains(e)))) out.add(`${e.id || e.name || e.className} under ${t?.id || t?.className || t?.tagName}`); } } } return [...out]; });
+    for (const hash of ["#lantern-boat", "#make"]) { await p.goto(U + "/?" + hash.slice(1) + hash); if (hash === "#make") { await pick(p, fix("gps.jpg"), DONE); if (width !== 857) await p.click("#extra summary"); } else await p.waitForTimeout(300);
+      const bad = await p.evaluate(async () => { const out = new Set(), els = [...document.querySelectorAll("#knobs input, #extra summary, #save, #back, #remove, .pick, .more .get, h1")]; for (let y = 0; y <= stage.offsetHeight; y += 45) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width || !e.checkVisibility()) continue; for (const f of [.15, .85]) { const Y = r.top + r.height * f; if (Y < 0 || Y > innerHeight - 1) continue; const t = document.elementFromPoint(r.left + Math.min(r.width / 2, 60), Y); if (!(t && (t === e || e.contains(t) || t.contains(e) || t.closest("label")?.contains(e)))) out.add(`${e.id || e.name || e.className} under ${t?.id || t?.className || t?.tagName}`); } } } return [...out]; });
       assert.deepEqual(bad, [], `${width} by ${height} ${hash}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
     await p.context().close(); }
   return sizes.length + " sizes";

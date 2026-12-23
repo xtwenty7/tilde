@@ -33,8 +33,8 @@ const ICONS = {
   down: [p("M12 4v10.5M7.5 10.5 12 15l4.5-4.5M5 19.5h14")],
   play: [p("M8 5.5v13l10.5-6.5z")],
   pause: [p("M9 5.5v13M15 5.5v13")],
-  eye: [p("M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"), c(12, 12, 2.8)],
-  eyeOff: [p("M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"), c(12, 12, 2.8), p("m4 4 16 16")],
+  expand: [p("M4.5 9V4.5H9M19.5 9V4.5H15M4.5 15v4.5H9M19.5 15v4.5H15")],
+  close: [p("m6 6 12 12M18 6 6 18")],
   picture: [r(3.5, 4.5, 17, 15, 3), c(9, 10, 1.6), p("m4.5 17 4.8-4.2 3.2 2.8 3-3.4 4.5 4.6")],
 };
 export const icon = (name, size) => { const g = s("svg", { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true" }); for (const [tag, a] of ICONS[name]) g.append(s(tag, a)); return g; };

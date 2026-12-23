@@ -26,10 +26,10 @@
 <main>
 <section class="stage" id="stage">
   <nav class="bar" aria-label="Main"><a class="logo" href="./" aria-label="Tilde, back to the start"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#f3f4f7"/><path d="M7.8 18.6c1.7-5 5.1-5.6 8.2-2.6s6.5 2.4 8.2-2.6" stroke="#101014" stroke-width="3.6"/></svg>Tilde</a><a href="#make" id="own">Make your own</a><a href="#how">Set one up</a><button id="motion" type="button"></button><button id="alone" type="button"></button></nav>
-  <div class="art"><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/walk.webp" aria-label="Someone walks past a row of tall lit windows at night, drawn in moving ones and zeros"></video><canvas id="cv" role="img" aria-label="Your picture, drawn in moving ones and zeros" hidden></canvas>
-    <label class="drop" id="drop" hidden><input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17 4.8-4.2 3.2 2.8 3-3.4 4.5 4.6"/></svg><b id="droptitle">Drop a picture here</b><span id="dropsub">or click to choose one</span><small>JPG, PNG, WebP, HEIC or AVIF, up to 30 MB</small></label>
-    <button class="remove" id="remove" type="button" aria-label="Remove this picture" title="Remove this picture" hidden><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-  <div class="shade"></div><div class="glow"></div>
+  <div class="art"><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/walk.webp" aria-label="Someone walks past a row of tall lit windows at night, drawn in moving ones and zeros"></video>
+    <div class="wbar" id="wbar" hidden><b id="wname"></b><span>Drag to move</span><button class="remove" id="remove" type="button" aria-label="Remove this picture" title="Remove this picture"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="view" id="view" hidden><canvas id="cv" role="img" aria-label="Your picture, drawn in moving ones and zeros"></canvas></div>
+    <label class="drop" id="drop" hidden><input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17 4.8-4.2 3.2 2.8 3-3.4 4.5 4.6"/></svg><b id="droptitle">Drop a picture here</b><span id="dropsub">or click to choose one</span><small>JPG, PNG, WebP, HEIC or AVIF, up to 30 MB</small></label></div>
   <div class="menu" id="picks">
     <h1>Live wallpapers made of letters</h1>
     <p class="onmac">Eight moving night scenes for your Mac, all of them free. Pick one and the page turns into it, or <a class="link" href="#make">make one from your own picture</a>.</p>
@@ -39,27 +39,67 @@
       <a href="wallpapers/evergreen.mp4" download>Evergreen</a>, <a href="wallpapers/night-train.mp4" download>Night Train</a>, <a href="wallpapers/one-window.mp4" download>One Window</a>, <a href="wallpapers/drift.mp4" download>Drift</a>, <a href="wallpapers/lantern-boat.mp4" download>Lantern Boat</a>, <a href="wallpapers/quicksilver.mp4" download>Quicksilver</a>, <a href="wallpapers/every-sea.mp4" download>Every Sea</a>, <a href="wallpapers/dead-stare.mp4" download>Dead Stare</a>.</p></noscript>
   </div>
   <div class="menu" id="maker" hidden>
-    <div class="lead"><button class="back" id="back" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>All wallpapers</button>
-    <h2 class="big">Your picture in ones and zeros</h2>
-    <p id="tell"></p></div>
+    <div class="lead"><h2 id="mtitle">Make your own</h2><button class="back" id="back" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>All wallpapers</button><p id="tell"></p></div>
     <form class="knobs" id="knobs" hidden>
-      <fieldset class="knob one"><legend>Motion</legend><div class="seg three"><i></i><label><input type="radio" name="motion" value="rain" checked>Rain</label><label><input type="radio" name="motion" value="ripple">Ripple</label><label><input type="radio" name="motion" value="quiet">Quiet</label></div></fieldset>
-      <fieldset class="knob one"><legend>Made of</legend><div class="seg"><i></i><label><input type="radio" name="letters" value="" checked>Ones and zeros</label><label><input type="radio" name="letters" value="1">Letters</label></div></fieldset>
-      <fieldset class="knob one"><legend>Colour</legend><div class="seg"><i></i><label><input type="radio" name="colour" value="" checked>Silver</label><label><input type="radio" name="colour" value="1">From the picture</label></div></fieldset>
-      <label class="knob">Depth<input type="range" name="depth" min="0" max="100" value="60"><output></output></label>
-      <label class="knob">Size<input type="range" name="size" min="0" max="100" value="42"><output></output></label>
-      <label class="knob">Light<input type="range" name="light" min="-100" max="100" value="0"><output></output></label>
-      <label class="knob">Zoom<input type="range" name="zoom" min="-100" max="150" value="0"><output></output></label>
-      <label class="knob one">Hidden words<input type="text" name="note" maxlength="120" placeholder="Spelled out in the digits" autocomplete="off"></label>
-      <fieldset class="knob one" id="sizes"><legend>Resolution</legend><div class="seg"><i></i><label><input type="radio" name="export" value="video-full" checked>Full size</label><label><input type="radio" name="export" value="video-half">Half size</label></div></fieldset>
+      <div class="group">
+        <fieldset class="knob"><legend>Motion</legend><div class="seg three"><i></i><label><input type="radio" name="motion" value="rain" checked>Rain</label><label><input type="radio" name="motion" value="ripple">Ripple</label><label><input type="radio" name="motion" value="quiet">Quiet</label></div></fieldset>
+        <fieldset class="knob"><legend>Made of</legend><div class="seg"><i></i><label><input type="radio" name="letters" value="" checked>Digits</label><label><input type="radio" name="letters" value="1">Letters</label></div></fieldset>
+        <fieldset class="knob"><legend>Colour</legend><div class="seg"><i></i><label><input type="radio" name="colour" value="" checked>Silver</label><label><input type="radio" name="colour" value="1">Original</label></div></fieldset>
+      </div>
+      <div class="group">
+        <label class="knob">Depth<input type="range" name="depth" min="0" max="100" value="60"><output></output></label>
+        <label class="knob">Size<input type="range" name="size" min="0" max="100" value="42"><output></output></label>
+        <label class="knob">Light<input type="range" name="light" min="-100" max="100" value="0"><output></output></label>
+        <label class="knob">Zoom<input type="range" name="zoom" min="-100" max="150" value="0"><output></output></label>
+      </div>
+      <details class="group extra" id="extra"><summary>More options</summary>
+        <label class="knob">Hidden text<input type="text" name="note" maxlength="120" placeholder="Spelled out in the digits" autocomplete="off"></label>
+        <fieldset class="knob" id="sizes"><legend>Resolution</legend><div class="seg"><i></i><label><input type="radio" name="export" value="video-full" checked>Full</label><label><input type="radio" name="export" value="video-half">Half</label></div></fieldset></details>
       <div class="acts"><button class="get" id="save" type="button"></button><button class="get two" id="stop" type="button" hidden>Cancel</button></div>
     </form>
     <p class="note" id="say" role="status"></p>
   </div>
 </section>
 
-<section class="typed" aria-labelledby="t">
-  <pre aria-hidden="true">                 <i class=l1>/                       </i><i class=l0>/                         </i><i class=l1>/                    /    /    / /</i><i class=l0>~ ~     . ~</i><i class=l1>/</i><i class=l0>.  .   .  </i><i class=l2>/</i><i class=l0>.. ~ . ~~.</i><i class=l1>/    </i><i class=l0>.. . .... .</i><i class=l2>/</i><i class=l0>~.  ~ ~.~.. ..~   .  ..   ~          </i><i class=l1>/           </i>
+</main>
+
+<section class="how" id="how">
+  <h2>Put one on your Mac</h2>
+
+  <div class="away nomac"><h3>You're not on a Mac right now</h3>
+    <p>These only move as a Mac desktop. On this <span data-device>device</span> you can still save any scene, or your own photo, as a still picture. For the moving version, open this page on your Mac.</p>
+    <button class="get" id="send" type="button">Send this page to your Mac</button><p class="note" id="sent" role="status"></p></div>
+
+  <div class="get-it">
+    <figure class="desk"><div class="screen"><video id="desk" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/dead-stare.webp" aria-label="A Mac desktop with a moving wallpaper behind the menu bar, a file and the Dock"></video>
+      <div class="mbar" aria-hidden="true"><i></i><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span id="clock">9:41</span></div>
+      <div class="ficon" aria-hidden="true"><i></i><span id="fname">Dead Stare - Tilde.mp4</span></div>
+      <div class="dock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <figcaption><span id="which">Dead Stare</span> on a desktop drawn for this page. The real one keeps moving behind your windows too.</figcaption></figure>
+    <div><h3>What you download</h3>
+      <dl class="facts">
+        <div><dt>File</dt><dd>One MP4 video with no sound (H.264). It isn't an app or an installer, and it can't run anything.</dd></div>
+        <div><dt>Picture</dt><dd>3456 × 2234 at 12 frames a second. That's a 16-inch MacBook Pro screen exactly, and it fills other screens.</dd></div>
+        <div><dt>Loop</dt><dd>24 to 60 seconds, with no visible jump.</dd></div>
+        <div><dt>Weight</dt><dd id="weight">9 to 24 MB each.</dd></div>
+        <div><dt>You'll need</dt><dd>macOS 11 or later and a free wallpaper app, because macOS can't use your own video as a wallpaper by itself.</dd></div>
+      </dl></div>
+  </div>
+
+  <ol class="steps">
+    <li><b class="n">1</b><h3>Download a scene</h3><p>Pick one at the top of the page and press <kbd>Download</kbd>. It lands in your Downloads folder with a name like <kbd>Dead Stare - Tilde.mp4</kbd>. Open it once if you want to see it play.</p></li>
+    <li><b class="n">2</b><h3>Get the free player</h3><p>Install <a href="https://apps.apple.com/us/app/wallpaper-play/id1638457121?mt=12" rel="noopener noreferrer">Wallpaper Play</a> from the Mac App Store. It's free, and made by someone else.</p><p>Already have <a href="https://www.wallper.app/" rel="noopener noreferrer">Wallper</a>? That works too: press <kbd>Publish Wallpaper</kbd>, then <kbd>Keep on this Mac</kbd> so it stays private.</p></li>
+    <li><b class="n">3</b><h3>Set it</h3><p>In Wallpaper Play, open <kbd>Video</kbd> and press <kbd>Select Video</kbd>. Choose your download, keep it on <kbd>Aspect Fill</kbd>, then press <kbd>Set Wallpaper</kbd>.</p><p>To have it back after a restart, open <kbd>Preference</kbd> and turn on <kbd>Launch this application at login</kbd>.</p></li>
+  </ol>
+  <p class="undo">To take it off, click the app's icon in the menu bar and choose <kbd>Quit</kbd>. Your old wallpaper is still underneath. Wallpaper Play keeps its own copy of the video, so you can delete the download once it's set.</p>
+
+  <details class="sums" id="sums"><summary>Check your download (SHA-256)</summary><div>
+    <p>A checksum is a fingerprint of a file. If yours matches the one below, the file reached you whole and unchanged. In Terminal, run this with your file's name:</p>
+    <code class="cmd" id="cmd">shasum -a 256 ~/Downloads/"Dead Stare - Tilde.mp4"</code>
+    <p>These come from the same site as the files, so they catch a broken or altered download, not a break-in here. The full list, stills included, is in <a href="SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+    <ul class="list" id="prints"></ul></div></details>
+
+  <section class="typed" aria-labelledby="t"><div><h2 id="t">This is not a picture</h2><p>It's a corner of One Window, typed onto the page. Drag across it and you'll select the rain, the city and the cat.</p></div><div class="city"><pre aria-hidden="true">                 <i class=l1>/                       </i><i class=l0>/                         </i><i class=l1>/                    /    /    / /</i><i class=l0>~ ~     . ~</i><i class=l1>/</i><i class=l0>.  .   .  </i><i class=l2>/</i><i class=l0>.. ~ . ~~.</i><i class=l1>/    </i><i class=l0>.. . .... .</i><i class=l2>/</i><i class=l0>~.  ~ ~.~.. ..~   .  ..   ~          </i><i class=l1>/           </i>
                                         <i class=l1>/           /                                   /   /    </i><i class=l2>/ </i><i class=l1>/        </i><i class=l0>.   </i><i class=l2>/</i><i class=l0>.     .. </i><i class=l1>/ /</i><i class=l0>~..~.~~~~. .../~...~.</i><i class=l1>/ </i><i class=l0>.</i><i class=l2>/</i><i class=l0>....~~ .  ~. ...~   . . .      </i><i class=l1>/      /     /     </i>
                   <i class=l0>/                                 </i><i class=l1>/ //                               </i><i class=l2>/    </i><i class=l1>/    </i><i class=l2>/           </i><i class=l0>. </i><i class=l2>/</i><i class=l0>~  .     .</i><i class=l1>/</i><i class=l0>~</i><i class=l1>/ </i><i class=l0>. ...~.~.~.~</i><i class=l1>/</i><i class=l0>~~ . .~</i><i class=l1>/</i><i class=l0>~ ~... .  ./ ~.~</i><i class=l1>/   </i><i class=l0>.~ </i><i class=l1>/ / </i><i class=l0>. . ~  </i><i class=l1>/      /    /      </i>
                   <i class=l1>/                    /           / / /                              /</i><i class=l2>/                    </i><i class=l0>~    ~ .      </i><i class=l1>//</i><i class=l3>_ </i><i class=l0>~ . ~.~~... ..~.~  </i><i class=l1>/</i><i class=l0>~~~.~.~/ .. </i><i class=l1>/</i><i class=l0>.   </i><i class=l1>/</i><i class=l0>~     </i><i class=l1>//         </i><i class=l2>/           </i><i class=l1>/  /   </i>
@@ -101,46 +141,7 @@
 <i class=l0>n  n .</i><i class=l1>|    .   </i><i class=l0>/   </i><i class=l1>. .    || </i><i class=l2>#   </i><i class=l0>n   n  </i><i class=l1>/</i><i class=l0>n </i><i class=l2>| </i><i class=l1>.    .             </i><i class=l2>|</i><i class=l1>/|  | </i><i class=l0>n  n</i><i class=l2>/</i><i class=l0>.n  n. </i><i class=l1>|  |     </i><i class=l0>.   </i><i class=l2>|</i><i class=l1>.nn. nn/ nn  nn  nn .nn  nn  nn </i><i class=l2>| </i><i class=l1>/     /|</i><i class=l2>__      </i><i class=l1>|  ./.       ..       | </i><i class=l0>n  n  n  n </i><i class=l1>/| |</i><i class=l0>.n .</i><i class=l1>#</i><i class=l0>.</i><i class=l1>/       </i>
       <i class=l1>| </i><i class=l0>n</i><i class=l1>.  </i><i class=l0>n  </i><i class=l1>/</i><i class=l0>n </i><i class=l1>. </i><i class=l0>n   n </i><i class=l1>|| .  .  .      .</i><i class=l2>| </i><i class=l3>##  </i><i class=l1>nn  n/  </i><i class=l3>##  </i><i class=l1>nn </i><i class=l2>| </i><i class=l0>/  </i><i class=l1>|  </i><i class=l0>.  </i><i class=l2>/ </i><i class=l0>.     </i><i class=l1>|  / </i><i class=l0>n  n  </i><i class=l1># </i><i class=l2>|      </i><i class=l1>.</i><i class=l2>/              </i><i class=l1>.         </i><i class=l2>| </i><i class=l1>/      </i><i class=l2>/__\ </i><i class=l0>n . </i><i class=l1>|.</i><i class=l0>n </i><i class=l2>/ </i><i class=l0>n</i><i class=l1>.  </i><i class=l2>#   </i><i class=l0>n   n   </i><i class=l1>|        </i><i class=l0>..  </i><i class=l1>/| |      / </i><i class=l0>n   </i><i class=l2># </i>
 <i class=l0>n  n  </i><i class=l1>|  . .              ||./   </i><i class=l0>n</i><i class=l1>.  </i><i class=l0>n </i><i class=l1>. </i><i class=l2># |</i><i class=l1>.         /         </i><i class=l2>|</i><i class=l0>.</i><i class=l1>/  | </i><i class=l0>n  n. n .n  </i><i class=l1>|  /         </i><i class=l2>| </i><i class=l1>.     </i><i class=l2>/              </i><i class=l0>/  </i><i class=l1>...    </i><i class=l2>|/       |__| </i><i class=l0>.   </i><i class=l1>|</i><i class=l0>/</i><i class=l1>/ </i><i class=l2>/ </i><i class=l1>/          .   </i><i class=l0>/</i><i class=l1>| #</i><i class=l0>. n. n  n</i><i class=l2>/</i><i class=l0>.</i><i class=l1>| | </i><i class=l0>n  n </i><i class=l1>|     </i><i class=l2>__</i>
-      <i class=l1>| </i><i class=l0>n </i><i class=l1>. </i><i class=l0>n</i><i class=l1>.</i><i class=l0>/ </i><i class=l2>#   </i><i class=l0>n</i><i class=l1>. .</i><i class=l0>n</i><i class=l1>.|| /  .   .     .</i><i class=l2>|      </i><i class=l1>. . </i><i class=l2>/         | </i><i class=l1>|  |     </i><i class=l0>/     ..</i><i class=l1>|/ / </i><i class=l0>n  n  n </i><i class=l2>| </i><i class=l1>nn  </i><i class=l3>##  </i><i class=l1>nn  nn  nn  </i><i class=l3>#</i><i class=l1>/  nn  nn </i><i class=l2>|/       /  \</i><i class=l0>.n   </i><i class=l1>|//   /  .</i><i class=l0>n  </i><i class=l1>.</i><i class=l0>n/  n  </i><i class=l1>/|       </i><i class=l0>.   </i><i class=l2>/ </i><i class=l1>| |   </i><i class=l0>. .</i><i class=l1>| </i><i class=l0>n</i><i class=l1>. </i><i class=l2>/__</i></pre><div class="shade"></div>
-  <div><h2 id="t">This is not a picture</h2><p>It's a corner of One Window, typed onto the page. Drag across it and you'll select the rain, the city and the cat.</p></div>
-</section>
-</main>
-
-<section class="how" id="how">
-  <h2>Put one on your Mac</h2>
-
-  <div class="away nomac"><h3>You're not on a Mac right now</h3>
-    <p>These only move as a Mac desktop. On this <span data-device>device</span> you can still save any scene, or your own photo, as a still picture. For the moving version, open this page on your Mac.</p>
-    <button class="get" id="send" type="button">Send this page to your Mac</button><p class="note" id="sent" role="status"></p></div>
-
-  <div class="get-it">
-    <figure class="desk"><div class="screen"><video id="desk" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/dead-stare.webp" aria-label="A Mac desktop with a moving wallpaper behind the menu bar, a file and the Dock"></video>
-      <div class="mbar" aria-hidden="true"><i></i><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span id="clock">9:41</span></div>
-      <div class="ficon" aria-hidden="true"><i></i><span id="fname">Dead Stare - Tilde.mp4</span></div>
-      <div class="dock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-      <figcaption><span id="which">Dead Stare</span> on a desktop drawn for this page. The real one keeps moving behind your windows too.</figcaption></figure>
-    <div><h3>What you download</h3>
-      <dl class="facts">
-        <div><dt>File</dt><dd>One MP4 video with no sound (H.264). It isn't an app or an installer, and it can't run anything.</dd></div>
-        <div><dt>Picture</dt><dd>3456 × 2234 at 12 frames a second. That's a 16-inch MacBook Pro screen exactly, and it fills other screens.</dd></div>
-        <div><dt>Loop</dt><dd>24 to 60 seconds, with no visible jump.</dd></div>
-        <div><dt>Weight</dt><dd id="weight">9 to 24 MB each.</dd></div>
-        <div><dt>You'll need</dt><dd>macOS 11 or later and a free wallpaper app, because macOS can't use your own video as a wallpaper by itself.</dd></div>
-      </dl></div>
-  </div>
-
-  <ol class="steps">
-    <li><div class="top"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg><b>1</b></div><h3>Download a scene</h3><p>Pick one at the top of the page and press <kbd>Download</kbd>. It lands in your Downloads folder with a name like <kbd>Dead Stare - Tilde.mp4</kbd>. Open it once if you want to see it play.</p></li>
-    <li><div class="top"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M10.3 8v5l4.2-2.5zM8.5 20.5h7"/></svg><b>2</b></div><h3>Get the free player</h3><p>Install <a href="https://apps.apple.com/us/app/wallpaper-play/id1638457121?mt=12" rel="noopener noreferrer">Wallpaper Play</a> from the Mac App Store. It's free, and made by someone else.</p><p>Already have <a href="https://www.wallper.app/" rel="noopener noreferrer">Wallper</a>? That works too: press <kbd>Publish Wallpaper</kbd>, then <kbd>Keep on this Mac</kbd> so it stays private.</p></li>
-    <li><div class="top"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.2V12A8.5 8.5 0 1 1 15.4 4.2M8.8 11.2l3.2 3.2 8.5-8.9"/></svg><b>3</b></div><h3>Set it</h3><p>In Wallpaper Play, open <kbd>Video</kbd> and press <kbd>Select Video</kbd>. Choose your download, keep it on <kbd>Aspect Fill</kbd>, then press <kbd>Set Wallpaper</kbd>.</p><p>To have it back after a restart, open <kbd>Preference</kbd> and turn on <kbd>Launch this application at login</kbd>.</p></li>
-  </ol>
-  <p class="undo">To take it off, click the app's icon in the menu bar and choose <kbd>Quit</kbd>. Your old wallpaper is still underneath. Wallpaper Play keeps its own copy of the video, so you can delete the download once it's set.</p>
-
-  <details class="sums" id="sums"><summary>Check your download (SHA-256)</summary><div>
-    <p>A checksum is a fingerprint of a file. If yours matches the one below, the file reached you whole and unchanged. In Terminal, run this with your file's name:</p>
-    <code class="cmd" id="cmd">shasum -a 256 ~/Downloads/"Dead Stare - Tilde.mp4"</code>
-    <p>These come from the same site as the files, so they catch a broken or altered download, not a break-in here. The full list, stills included, is in <a href="SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
-    <ul class="list" id="prints"></ul></div></details>
+      <i class=l1>| </i><i class=l0>n </i><i class=l1>. </i><i class=l0>n</i><i class=l1>.</i><i class=l0>/ </i><i class=l2>#   </i><i class=l0>n</i><i class=l1>. .</i><i class=l0>n</i><i class=l1>.|| /  .   .     .</i><i class=l2>|      </i><i class=l1>. . </i><i class=l2>/         | </i><i class=l1>|  |     </i><i class=l0>/     ..</i><i class=l1>|/ / </i><i class=l0>n  n  n </i><i class=l2>| </i><i class=l1>nn  </i><i class=l3>##  </i><i class=l1>nn  nn  nn  </i><i class=l3>#</i><i class=l1>/  nn  nn </i><i class=l2>|/       /  \</i><i class=l0>.n   </i><i class=l1>|//   /  .</i><i class=l0>n  </i><i class=l1>.</i><i class=l0>n/  n  </i><i class=l1>/|       </i><i class=l0>.   </i><i class=l2>/ </i><i class=l1>| |   </i><i class=l0>. .</i><i class=l1>| </i><i class=l0>n</i><i class=l1>. </i><i class=l2>/__</i></pre></div></section>
 
   <footer class="small"><p>Free for your own Mac. Please don't resell them or post them as yours. What you make from your own picture is yours.</p><p>Your pictures stay on your device. If one can't be opened, the page counts the reason as a single word, such as file_too_large, and never the picture, its name or anything you type.</p><p>Original scenes, drawn by code and made with Claude. Opening photo by David Werbrouck on Unsplash.</p></footer>
 </section>

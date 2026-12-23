@@ -31,7 +31,7 @@ const offer = s => {
     el("a", { className: "get", href: main.path, download: main.name, "aria-label": `Save ${s.name} as a still picture`, onclick: share(main) }, icon("down", 20), "Save as a picture ", el("span", {}, `${mb(bytes(main.path))} MB`)),
     el("a", { className: "also", href: other.path, download: other.name, onclick: share(other) }, tall ? "Wide version" : "Tall, for a phone")), note];
 };
-fill(list, SCENES.map(s => el("li", {}, el("button", { className: "pick", type: "button", data: { f: s.slug }, "aria-expanded": "false" }, icon(s.slug, 24), s.name), el("div", { className: "more" }, el("p", {}, s.blurb), offer(s)))));
+fill(list, SCENES.map(s => el("li", {}, el("button", { className: "pick", type: "button", data: { f: s.slug }, "aria-expanded": "false" }, icon(s.slug, 24), s.name), el("div", { className: "more" }, el("h2", {}, s.name), el("p", {}, s.blurb), offer(s)))));
 
 /* ---- the picture behind it ---- */
 let paused = matchMedia("(prefers-reduced-motion:reduce)").matches, now, seen = true; const got = {};
@@ -61,12 +61,14 @@ async function show(f) {
   if (paused) return; const u = await clip(f); if (now === f) { film.src = u; play(); }
 }
 const route = hash => { try { history.replaceState(null, "", hash || location.pathname); } catch { } };
-list.addEventListener("click", e => { const b = e.target.closest(".pick"); if (!b || b.dataset.f === now) return; show(b.dataset.f); route("#" + b.dataset.f); });
+list.addEventListener("click", e => { const b = e.target.closest(".pick"); if (!b || b.dataset.f === now) return; show(b.dataset.f); route("#" + b.dataset.f);
+  /* where the list sits under the picture, bring the picture and its download back into view */
+  if (getComputedStyle(picks).position === "static" && scrollY > 40) scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); });
 
 /* ---- the two buttons at the top ---- */
 const label = () => fill(motion, icon(paused ? "play" : "pause", 18), paused ? "Play" : "Pause");
 motion.onclick = () => { paused = !paused; label(); desk.play(); now === "make" ? maker.tick() : film.src ? play() : show(now); }; label();
-const eye = bare => fill(alone, icon(bare ? "eye" : "eyeOff", 18), bare ? "Show text" : "Hide text"); eye(false);
+const eye = bare => fill(alone, icon(bare ? "close" : "expand", 18), bare ? "Close full view" : "Full view"); eye(false);
 alone.onclick = () => { eye(stage.classList.toggle("alone")); frame(); };
 addEventListener("keydown", e => { if (e.key === "Escape" && stage.classList.contains("alone")) alone.click(); });
 

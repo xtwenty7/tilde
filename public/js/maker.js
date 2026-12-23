@@ -12,32 +12,33 @@ const FIRST = "Any photo turns into moving digits. Adjust it until you like it, 
 const FIRST_STILL = "Any photo turns into digits. Adjust it until you like it, then download it as a still. On a Mac it downloads as a moving wallpaper.";
 
 export function Maker({ go, open, moving }) {
-  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say");
+  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say"), view = $("view"), wbar = $("wbar"), wname = $("wname");
   if (!isMac) $("sizes").remove(); if (navigator.maxTouchPoints > 1) { $("droptitle").textContent = "Choose a picture"; $("dropsub").textContent = "Tap to open your photos"; }
   const say = (...t) => fill(note, ...t);
   const o = { zoom: 1, x: .5, y: .5, rows: 150, light: 0, depth: 1, letters: false, motion: "rain", colour: false, note: "" };
-  let lab, bits, pic, blank, own = false, name = "", halt = null, taking = false, dirty = true, last = -1, going = 0, size = [3456, 2234];
+  let lab, bits, pic, own = false, name = "", halt = null, taking = false, dirty = true, last = -1, going = 0, size = [3456, 2234];
 
-  this.reveal = on => { panel.hidden = cv.hidden = !on; drop.hidden = !on || own; remove.hidden = !on || !own; if (!on) halt?.abort(); };
+  this.reveal = on => { panel.hidden = !on; drop.hidden = !on || own; view.hidden = wbar.hidden = !on || !own; if (!on) halt?.abort(); };
 
+  /* show the whole wallpaper, as large as its window allows */
   this.fit = () => {
-    const art = cv.parentNode, W0 = art.clientWidth, h = art.clientHeight, below = getComputedStyle(panel).position === "static", bare = !panel.offsetWidth, A = size[0] / size[1];
-    const w = below || bare ? W0 : Math.min(W0, Math.max(h * A, W0 - panel.offsetLeft - 330)), k = (below ? Math.min : Math.max)(w / size[0], h / size[1]); cv.style.setProperty("--w", w < W0 ? w + "px" : "100%"); cv.k = k;
-    const s = Math.min(1, k * Math.min(2, devicePixelRatio)); if (bits) { bits.size(...size, o.rows, Math.round(size[0] * s), Math.round(size[1] * s)); dirty = true; this.tick(); }
+    if (!own || !view.clientWidth) return; const pad = view.clientWidth < 620 ? 10 : 18, k = Math.max(.02, Math.min((view.clientWidth - 2 * pad) / size[0], (view.clientHeight - 2 * pad) / size[1])), s = Math.min(1, k * Math.min(2, devicePixelRatio)); cv.k = k;
+    cv.style.width = `${Math.round(size[0] * k)}px`; cv.style.height = `${Math.round(size[1] * k)}px`;
+    if (bits) { bits.size(...size, o.rows, Math.round(size[0] * s), Math.round(size[1] * s)); dirty = true; this.tick(); }
   };
   this.tick = () => {
     if (going) return;
     going = requestAnimationFrame(function f(t) {
       going = 0; if (!open() || !bits || !pic) return;
       const n = moving() ? Math.floor(t / 1000 * lab.FPS) % lab.FRAMES : Math.max(0, last);
-      if (!halt && (n !== last || dirty)) { bits.draw(n / lab.FRAMES, own ? o : { ...o, motion: "rain" }); last = n; dirty = false; }
+      if (!halt && (n !== last || dirty)) { bits.draw(n / lab.FRAMES, o); last = n; dirty = false; }
       if (moving()) going = requestAnimationFrame(f);                 // nothing is scheduled while the page is out of sight or out of focus
     });
   };
 
   const out = () => isMac ? knobs.elements.export.value : "still";
   const face = async () => {
-    stage.classList.toggle("empty", !own); knobs.hidden = !own; drop.hidden = own; remove.hidden = !own || !!halt; tell.textContent = own ? "Drag the picture to move it." : isMac ? FIRST : FIRST_STILL;
+    stage.classList.toggle("empty", !own); knobs.hidden = view.hidden = wbar.hidden = !own; drop.hidden = own; remove.hidden = !!halt; tell.textContent = isMac ? FIRST : FIRST_STILL; wname.textContent = name;
     if (own) panel.append(note); else drop.append(note);              // the message goes wherever the visitor is looking
     if (halt) return; const pass = await authorize(out(), size), dims = pass.ok ? `${pass.width} × ${pass.height}` : ""; if (halt) return;
     fill(saveBtn, icon("down", 20), "Download ", el("span", {}, dims)); saveBtn.setAttribute("aria-label", `Download as a ${isMac ? "wallpaper" : "picture"}, ${dims.replace("×", "by")}`);
@@ -53,9 +54,7 @@ export function Maker({ go, open, moving }) {
     face(); if (!note.hasChildNodes()) say(PRIVACY);
     if (!bits) {
       if (!await wake()) return;
-      if (!blank) { const c = document.createElement("canvas"); c.width = 64; c.height = 40; c.getContext("2d").fillRect(0, 0, 64, 40); blank = lab.read(c, 64, 40); }
-      pic ??= blank;                                                 // with no picture yet, only the rain falls
-      bits.picture(pic); bits.note(o.note); face();
+      if (pic) bits.picture(pic); bits.note(o.note); face();
     }
     if (open()) this.fit();
   };
@@ -77,7 +76,7 @@ export function Maker({ go, open, moving }) {
   };
   file.onchange = () => take(file.files[0]);
   /* back to an empty frame. The sliders stay where they were, so the next picture starts from the same look */
-  remove.onclick = () => { if (halt || !own) return; own = false; pic = blank; name = ""; Object.assign(o, { zoom: 1, x: .5, y: .5 }); knobs.elements.zoom.value = 0; bits?.picture(pic); turn(); face(); say(PRIVACY); this.fit(); file.focus({ preventScroll: true }); };
+  remove.onclick = () => { if (halt || !own) return; own = false; pic = undefined; name = ""; Object.assign(o, { zoom: 1, x: .5, y: .5 }); knobs.elements.zoom.value = 0; turn(); face(); say(PRIVACY); file.focus({ preventScroll: true }); };
   $("back").onclick = () => go("");
   addEventListener("paste", e => { const f = [...e.clipboardData?.files ?? []][0]; if (f) { e.preventDefault(); take(f); } });
   const hasFile = e => [...e.dataTransfer?.types ?? []].includes("Files"); let over;
