@@ -28,8 +28,9 @@
 <section class="stage" id="stage">
   <nav class="bar" aria-label="Main"><a class="logo" href="./" aria-label="Tilde, back to the start"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#f3f4f7"/><path d="M7.8 18.6c1.7-5 5.1-5.6 8.2-2.6s6.5 2.4 8.2-2.6" stroke="#101014" stroke-width="3.6"/></svg>Tilde</a><button id="motion" type="button" title="Stop or start everything that moves"></button><button id="alone" type="button" hidden></button></nav>
   <div class="art"><div class="lens" id="lens"><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/walk.webp" aria-label="Someone walks past a row of tall lit windows at night, drawn in moving ones and zeros"></video></div>
-    <div class="wbar" id="wbar" hidden><b id="wname"></b><span>Drag to move</span><button class="remove" id="remove" type="button" aria-label="Remove this picture" title="Remove this picture"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="wbar" id="wbar" hidden><b id="wname"></b><span id="hint"></span><button class="reframe" id="reframe" type="button"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5V17h14.5M2.5 7H17v14.5"/></svg>Reframe</button><button class="remove" id="remove" type="button" aria-label="Remove this picture" title="Remove this picture"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="view" id="view" hidden><canvas id="cv" role="img" aria-label="Your picture, drawn in moving ones and zeros"></canvas></div>
+    <div class="room" id="room" hidden><div class="board" id="board"><canvas id="shot" aria-hidden="true"></canvas><div class="frame" id="frame" tabindex="0" role="group" aria-label="Crop frame, the shape of your screen. Arrow keys move it, plus and minus change its size, Enter accepts it."><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div></div>
     <label class="drop" id="drop" hidden><input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17 4.8-4.2 3.2 2.8 3-3.4 4.5 4.6"/></svg><b id="droptitle">Drop a picture here</b><span id="dropsub">or click to choose one</span><small>JPG, PNG, WebP, HEIC or AVIF, up to 30 MB</small></label></div>
   <div class="menu" id="picks">
     <div class="copy"><h1>Typed <span>after dark</span></h1>
@@ -42,6 +43,11 @@
   </div>
   <div class="menu" id="maker" hidden>
     <div class="lead"><h2 id="mtitle">Feed it a photo</h2><button class="back" id="back" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>Back to the wall</button><p id="tell"></p></div>
+    <div class="framing" id="framing" hidden>
+      <p>The frame is the shape of your screen. Drag it over what matters, and pull a corner to get closer.</p>
+      <label class="knob">Closer<input type="range" id="closer" min="0" max="100" value="0"><output></output></label>
+      <div class="acts"><button class="get" id="develop" type="button">Develop it</button><button class="get two" id="keep" type="button" hidden>Cancel</button></div>
+    </div>
     <form class="knobs" id="knobs" hidden>
       <div class="group">
         <fieldset class="knob"><legend>Motion</legend><div class="seg three"><i></i><label><input type="radio" name="motion" value="rain" checked>Rain</label><label><input type="radio" name="motion" value="ripple">Ripple</label><label><input type="radio" name="motion" value="quiet">Quiet</label></div></fieldset>
@@ -52,7 +58,6 @@
         <label class="knob">Depth<input type="range" name="depth" min="0" max="100" value="60"><output></output></label>
         <label class="knob">Size<input type="range" name="size" min="0" max="100" value="42"><output></output></label>
         <label class="knob">Light<input type="range" name="light" min="-100" max="100" value="0"><output></output></label>
-        <label class="knob">Zoom<input type="range" name="zoom" min="-100" max="150" value="0"><output></output></label>
       </div>
       <details class="group extra" id="extra"><summary>More options</summary>
         <label class="knob">Hidden text<input type="text" name="note" maxlength="120" placeholder="Spelled out in the digits" autocomplete="off"></label>

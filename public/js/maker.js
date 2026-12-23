@@ -6,30 +6,31 @@ import { authorize } from "./exports.js";
 import { report } from "./report.js";
 import { hand, sha256 } from "./files.js";
 import { addOwn } from "./setup.js";
+import { Crop, lay } from "./crop.js";
 
 const PRIVACY = "Your picture stays on this device. It's never uploaded.";
 const FIRST = "Any photo turns into moving digits. Adjust it until you like it, then download it as a wallpaper.";
 const FIRST_STILL = "Any photo turns into digits. Adjust it until you like it, then download it as a still. On a Mac it downloads as a moving wallpaper.";
 
 export function Maker({ go, open, moving }) {
-  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say"), view = $("view"), wbar = $("wbar"), wname = $("wname"), title = $("mtitle");
+  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say"), view = $("view"), wbar = $("wbar"), wname = $("wname"), title = $("mtitle"), room = $("room"), framing = $("framing"), hint = $("hint"), reframe = $("reframe"), develop = $("develop"), keep = $("keep");
   if (!isMac) $("sizes").remove(); if (navigator.maxTouchPoints > 1) { $("droptitle").textContent = "Choose a picture"; $("dropsub").textContent = "Tap to open your photos"; }
   const say = (...t) => fill(note, ...t);
-  const o = { zoom: 1, x: .5, y: .5, rows: 150, light: 0, depth: 1, letters: false, motion: "rain", colour: false, note: "" };
-  let lab, bits, pic, own = false, name = "", halt = null, taking = false, dirty = true, last = -1, going = 0, size = [3456, 2234];
+  const o = { zoom: 1.002, x: .5, y: .5, rows: 150, light: 0, depth: 1, letters: false, motion: "rain", colour: false, note: "" };
+  let lab, bits, pic, photo, box, aim = false, name = "", halt = null, taking = false, dirty = true, last = -1, going = 0, size = [3456, 2234];
 
-  this.reveal = on => { panel.hidden = !on; drop.hidden = !on || own; view.hidden = wbar.hidden = !on || !own; if (!on) halt?.abort(); };
+  this.reveal = on => { panel.hidden = !on; if (on) return; drop.hidden = view.hidden = room.hidden = wbar.hidden = true; halt?.abort(); };
 
   /* show the whole wallpaper, as large as its window allows */
   this.fit = () => {
-    if (!own || !view.clientWidth) return; const pad = view.clientWidth < 620 ? 10 : 18, k = Math.max(.02, Math.min((view.clientWidth - 2 * pad) / size[0], (view.clientHeight - 2 * pad) / size[1])), s = Math.min(1, k * Math.min(2, devicePixelRatio)); cv.k = k;
+    if (aim) return crop.fit(); if (!pic || !view.clientWidth) return; const pad = view.clientWidth < 620 ? 10 : 18, k = Math.max(.02, Math.min((view.clientWidth - 2 * pad) / size[0], (view.clientHeight - 2 * pad) / size[1])), s = Math.min(1, k * Math.min(2, devicePixelRatio)); cv.k = k;
     cv.style.width = `${Math.round(size[0] * k)}px`; cv.style.height = `${Math.round(size[1] * k)}px`;
     if (bits) { bits.size(...size, o.rows, Math.round(size[0] * s), Math.round(size[1] * s)); dirty = true; this.tick(); }
   };
   this.tick = () => {
     if (going) return;
     going = requestAnimationFrame(function f(t) {
-      going = 0; if (!open() || !bits || !pic) return;
+      going = 0; if (!open() || !bits || !pic || aim) return;
       const n = moving() ? Math.floor(t / 1000 * lab.FPS) % lab.FRAMES : Math.max(0, last);
       if (!halt && (n !== last || dirty)) { bits.draw(n / lab.FRAMES, o); last = n; dirty = false; }
       if (moving()) going = requestAnimationFrame(f);                 // nothing is scheduled while the page is out of sight or out of focus
@@ -38,8 +39,8 @@ export function Maker({ go, open, moving }) {
 
   const out = () => isMac ? knobs.elements.export.value : "still";
   const face = async () => {
-    stage.classList.toggle("empty", !own); knobs.hidden = view.hidden = wbar.hidden = !own; drop.hidden = own; remove.hidden = !!halt; tell.textContent = isMac ? FIRST : FIRST_STILL; wname.textContent = name; title.textContent = own ? "Make it yours" : "Feed it a photo";
-    if (own) panel.append(note); else drop.append(note);              // the message goes wherever the visitor is looking
+    stage.classList.toggle("empty", !photo); stage.classList.toggle("aiming", aim); wbar.hidden = !photo; drop.hidden = !!photo; room.hidden = framing.hidden = !aim; knobs.hidden = view.hidden = !pic || aim; remove.hidden = !!halt; reframe.hidden = !pic || aim || !!halt; keep.hidden = !pic; hint.textContent = aim ? "Drag the frame" : ""; tell.textContent = isMac ? FIRST : FIRST_STILL; wname.textContent = name; title.textContent = aim ? "Frame it" : photo ? "Make it yours" : "Feed it a photo";
+    if (photo) panel.append(note); else drop.append(note);              // the message goes wherever the visitor is looking
     if (halt) return; const pass = await authorize(out(), size), dims = pass.ok ? `${pass.width} × ${pass.height}` : ""; if (halt) return;
     fill(saveBtn, icon("down", 20), "Download ", el("span", {}, dims)); saveBtn.setAttribute("aria-label", `Download as a ${isMac ? "wallpaper" : "picture"}, ${dims.replace("×", "by")}`);
   };
@@ -68,15 +69,24 @@ export function Maker({ go, open, moving }) {
     try {
       if (!open()) await go("make"); say("Checking your picture…");
       const found = await inspect(f); img = await decode(f, found); if (!bits && !await wake()) return;
-      say("Reading the light in your picture…"); await new Promise(r => setTimeout(r, 40));
-      pic = lab.read(img, img.naturalWidth, img.naturalHeight); own = true; name = safeName(f.name);
-      Object.assign(o, { zoom: 1, x: .5, y: .5 }); knobs.elements.zoom.value = 0; bits.picture(pic); face(); turn(); say(PRIVACY); this.fit();
+      photo = lay(img, size[0] / size[1]); pic = box = undefined; name = safeName(f.name); aim = true; face(); say(PRIVACY); crop.open(photo, size[0] / size[1]);
     } catch (e) { const code = e instanceof Rejected ? e.code : "decode_failed"; report(code); say(REASONS[code]); }
     finally { img?.removeAttribute("src"); file.value = ""; taking = false; }
   };
   file.onchange = () => take(file.files[0]);
+  /* ---- the crop. Nothing is drawn until the visitor has said which part they want ---- */
+  const accept = async () => {
+    if (!aim || taking) return; taking = true;
+    try {
+      say("Reading the light in your picture…"); develop.disabled = true; await new Promise(r => setTimeout(r, 40)); if (!bits && !await wake()) return;
+      const part = crop.cut(); pic = lab.read(part, part.width, part.height); box = crop.box(); crop.close(); aim = false; bits.picture(pic); face(); turn(); say(PRIVACY); this.fit();
+    } catch (e) { console.warn(e); report("decode_failed"); say(REASONS.decode_failed); } finally { taking = develop.disabled = false; }
+  };
+  const crop = new Crop({ done: accept }); develop.onclick = accept;
+  reframe.onclick = () => { if (halt || !photo) return; aim = true; face(); crop.open(photo, size[0] / size[1], box); $("frame").focus({ preventScroll: true }); };
+  keep.onclick = () => { if (!pic) return; aim = false; crop.close(); face(); this.fit(); };
   /* back to an empty frame. The sliders stay where they were, so the next picture starts from the same look */
-  remove.onclick = () => { if (halt || !own) return; own = false; pic = undefined; name = ""; Object.assign(o, { zoom: 1, x: .5, y: .5 }); knobs.elements.zoom.value = 0; turn(); face(); say(PRIVACY); file.focus({ preventScroll: true }); };
+  remove.onclick = () => { if (halt || taking || !photo) return; aim = false; pic = photo = box = undefined; crop.forget(); name = ""; face(); say(PRIVACY); file.focus({ preventScroll: true }); };
   $("back").onclick = () => go("");
   addEventListener("paste", e => { const f = [...e.clipboardData?.files ?? []][0]; if (f) { e.preventDefault(); take(f); } });
   const hasFile = e => [...e.dataTransfer?.types ?? []].includes("Files"); let over;
@@ -85,18 +95,12 @@ export function Maker({ go, open, moving }) {
 
   /* ---- sliders and switches ---- */
   const turn = () => {
-    const e = knobs.elements; o.motion = e.motion.value; o.colour = !!e.colour.value; o.rows = Math.round(230 * (60 / 230) ** (e.size.value / 100)); o.light = e.light.value / 85; o.depth = e.depth.value / 60; o.letters = !!e.letters.value; e.note.disabled = o.letters; o.zoom = 2 ** (e.zoom.value / 100);
+    const e = knobs.elements; o.motion = e.motion.value; o.colour = !!e.colour.value; o.rows = Math.round(230 * (60 / 230) ** (e.size.value / 100)); o.light = e.light.value / 85; o.depth = e.depth.value / 60; o.letters = !!e.letters.value; e.note.disabled = o.letters;
     const words = safeNote(e.note.value); if (o.note !== words) { o.note = words; bits?.note(words); }
-    for (const r of knobs.querySelectorAll("[type=range]")) { r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); r.nextElementSibling.value = r.name === "size" ? Math.round(size[1] / o.rows) + " px" : r.name === "zoom" ? Math.round(o.zoom * 100) + "%" : (r.name === "light" && r.value > 0 ? "+" : "") + r.value; }
+    for (const r of knobs.querySelectorAll("[type=range]")) { r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%"); r.nextElementSibling.value = r.name === "size" ? Math.round(size[1] / o.rows) + " px" : (r.name === "light" && r.value > 0 ? "+" : "") + r.value; }
   };
   knobs.addEventListener("input", e => { turn(); if (e.target.name === "export") return face(); this.fit(); });
   knobs.addEventListener("submit", e => e.preventDefault());
-  /* drag to place, pinch to zoom */
-  let hold; cv.onpointerdown = e => { if (!own || e.button) return; hold = [e.clientX, e.clientY, o.x, o.y]; cv.setPointerCapture(e.pointerId); };
-  cv.onpointermove = e => { if (!hold) return; const lim = v => Math.min(1.2, Math.max(-.2, v)); o.x = lim(hold[2] + (e.clientX - hold[0]) / (cv.k * size[0])); o.y = lim(hold[3] + (e.clientY - hold[1]) / (cv.k * size[1])); dirty = true; this.tick(); };
-  cv.onpointerup = cv.onpointercancel = () => hold = null;
-  cv.addEventListener("wheel", e => { if (!own || !e.ctrlKey) return; e.preventDefault(); const z = knobs.elements.zoom; z.value = +z.value - e.deltaY * 1.2; turn(); dirty = true; this.tick(); }, { passive: false });
-
   /* ---- saving. One path for every kind of export: ask, make, hand over ---- */
   const progress = p => { saveBtn.style.setProperty("--done", p * 100 + "%"); saveBtn.textContent = `Drawing ${Math.round(p * 100)}%`; };
   saveBtn.onclick = async () => {

@@ -29,7 +29,7 @@ const it = async (name, f) => { try { const x = await f(); console.log("ok   " +
 const said = p => p.locator("#say").textContent(), fix = n => root + "test/fixtures/" + n;
 const chunk = (k, d) => { const x = Buffer.alloc(12 + d.length); x.writeUInt32BE(d.length); x.write(k, 4, "latin1"); d.copy(x, 8); x.writeUInt32BE(crc32(x.subarray(4, 8 + d.length)), 8 + d.length); return x; };
 const png = (w, h, data) => { const i = Buffer.alloc(13); i.writeUInt32BE(w); i.writeUInt32BE(h, 4); i[8] = 1; return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", i), chunk("IDAT", data ?? deflateSync(Buffer.alloc(h * (1 + Math.ceil(w / 8))))), chunk("IEND", Buffer.alloc(0))]); };
-const pick = async (p, file, until) => { await p.evaluate(() => { document.getElementById("say").textContent = ""; }); await p.setInputFiles("#file", file); await wait(p, s => new RegExp(s).test(document.getElementById("say").textContent), until); };
+const pick = async (p, file, until) => { await p.evaluate(() => { document.getElementById("say").textContent = ""; }); await p.setInputFiles("#file", file); await wait(p, s => new RegExp(s).test(document.getElementById("say").textContent), until); if (until === DONE) { await p.click("#develop"); await wait(p, () => !knobs.hidden && !develop.disabled); } };
 const DONE = "stays on this device";
 const size = async (p, name) => { if (!await p.evaluate(() => extra.open)) await p.click("#extra summary"); await p.locator("#sizes label", { hasText: name }).click(); };
 
@@ -45,7 +45,7 @@ await it("a downloaded wallpaper matches the checksum shown on the page", async 
 });
 
 await it("PROOF: hidden details in a photo don't reach the saved wallpaper", async () => {
-  const p = await page("mac"), marks = /CANARY|Exif\0\0|http:\/\/ns\.adobe|xmpmeta|GPS|2026:12:23/, out = [];
+  const p = await page("mac"), marks = /CANARY|Exif\0\0|http:\/\/ns\.adobe|xmpmeta|GPSL(?:at|ong)itude|2026:12:23/, out = [];   // nothing under six letters: "GPS" alone turns up by chance in 1 video in 12
   for (const f of ["gps.jpg", "gps.png", "gps.webp"]) {
     const src = await readFile(fix(f), "latin1"), hits = src.match(/CANARY-[a-z-]+/g).length; assert.ok(hits > 7, "the test picture should be full of details");
     await p.goto(U + "/?" + f + "#make"); await pick(p, fix(f), DONE); await size(p, "Half");
@@ -102,18 +102,35 @@ await it("the maker keeps working: size choice, cancel, back, letters, paused", 
 
 await it("a picture can be taken away again, and the next one starts clean", async () => {
   const p = await page("mac"); await p.goto(U + "/#make"); await wait(p, () => !drop.hidden); assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#knobs").isVisible()); assert.ok(!await p.locator("#remove").isVisible());
-  await pick(p, fix("gps.jpg"), DONE); assert.ok(!await p.locator("#drop").isVisible()); assert.ok(await p.locator("#save").isVisible()); await p.locator("[name=depth]").fill("90"); await p.locator("[name=zoom]").fill("80"); await p.click("#remove");
-  assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#save").isVisible()); assert.equal(await p.evaluate(() => file.files.length), 0); assert.equal(await p.locator("[name=zoom]").inputValue(), "0");
+  await pick(p, fix("gps.jpg"), DONE); assert.ok(!await p.locator("#drop").isVisible()); assert.ok(await p.locator("#save").isVisible()); await p.locator("[name=depth]").fill("90"); await p.click("#remove");
+  assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#save").isVisible()); assert.equal(await p.evaluate(() => file.files.length), 0); assert.ok(!await p.locator("#room").isVisible());
   await pick(p, fix("gps.jpg"), DONE); assert.ok(await p.locator("#save").isVisible(), "the same picture can be chosen again"); assert.equal(await p.locator("[name=depth]").inputValue(), "90", "the look is kept");
   await p.click("#save"); await wait(p, () => /Drawing [1-9]/.test(save.textContent)); assert.ok(!await p.locator("#remove").isVisible(), "no removing it half-way through a save"); await p.click("#stop"); await wait(p, () => /^Download \d/.test(save.textContent)); assert.ok(await p.locator("#remove").isVisible());
   await p.click("#remove"); await p.setInputFiles("#file", { name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a picture") }); await wait(p, () => /isn't a picture/.test(document.querySelector("#drop #say")?.textContent)); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("the crop keeps the screen's shape, never leaves the picture, and decides what gets drawn", async () => {
+  const p = await page("mac", { viewport: { width: 1270, height: 728 }, screen: { width: 1728, height: 1117 } }), tall = await p.context().newPage(); await tall.setContent('<canvas width="600" height="1500"></canvas>');
+  /* three bands: dark, bright, dark. The frame has to find the bright one */
+  const bands = Buffer.from((await tall.evaluate(() => { const v = document.querySelector("canvas"), c = v.getContext("2d"), g = c.createImageData(600, 1500); for (let i = 0; i < 9e5; i++) { const y = i / 600 | 0, x = i % 600, b = y > 1000 && y < 1400 ? 200 + 40 * Math.sin(x / 9) * Math.sin(y / 7) : 12 + 6 * Math.sin(x / 5); g.data.set([b, b, b, 255], i * 4); } c.putImageData(g, 0, 0); return v.toDataURL("image/png"); })).split(",")[1], "base64"); await tall.close();
+  await p.goto(U + "/#make"); await wait(p, () => !drop.hidden); await p.setInputFiles("#file", { name: "bands.png", mimeType: "image/png", buffer: bands }); await wait(p, () => !framing.hidden); assert.ok(!await p.locator("#knobs").isVisible(), "nothing is drawn before the crop is chosen"); assert.ok(!await p.locator("#keep").isVisible());
+  const at = () => p.evaluate(() => { const b = board.getBoundingClientRect(), f = frame.getBoundingClientRect(); return { x: f.x - b.x, y: f.y - b.y, w: f.width, h: f.height, W: b.width, H: b.height, X: b.x, Y: b.y }; }), good = (r, why) => { assert.ok(Math.abs(r.w / r.h - 1728 / 1118) < .02, `${why}: shape ${r.w / r.h}`); assert.ok(r.x > -.6 && r.y > -.6 && r.x + r.w < r.W + .6 && r.y + r.h < r.H + .6, `${why}: it left the picture`); return r; };
+  let r = good(await at(), "to start"); assert.ok(Math.abs(r.w - r.W) < 1, "it starts with as much as fits");
+  await p.mouse.move(r.X + r.x + r.w / 2, r.Y + r.y + r.h / 2); await p.mouse.down(); await p.mouse.move(r.X + 900, r.Y + 5000, { steps: 4 }); await p.mouse.up(); r = good(await at(), "dragged far away"); assert.ok(Math.abs(r.y + r.h - r.H) < 1.5);
+  await p.mouse.move(r.X + r.x + 6, r.Y + r.y + 6); await p.mouse.down(); await p.mouse.move(r.X + r.x + 60, r.Y + r.y + 40, { steps: 4 }); await p.mouse.up(); let s = good(await at(), "pulled a corner"); assert.ok(s.w < r.w - 30 && Math.abs(s.y + s.h - r.y - r.h) < 1.5 && Math.abs(s.x + s.w - r.x - r.w) < 1.5, "the opposite corner stays put");
+  await p.locator("#closer").fill("100"); good(await at(), "as close as it goes"); await p.locator("#closer").fill("0"); good(await at(), "all the way out"); await p.focus("#frame"); await p.keyboard.press("+"); await p.keyboard.press("ArrowLeft"); const k1 = good(await at(), "keyboard"); await p.keyboard.press("Shift+ArrowUp"); const k2 = good(await at(), "keyboard"); assert.ok(k2.y < k1.y); await p.locator("#closer").fill("0");
+  await p.mouse.click(r.X + r.W / 2, r.Y + r.H * .1); await p.mouse.click(r.X + r.W / 2, r.Y + r.H * .8); r = good(await at(), "clicked"); assert.ok(Math.abs(r.y + r.h / 2 - r.H * .8) < 3, "a click brings the frame to that spot"); await p.click("#develop"); await wait(p, () => !knobs.hidden); await p.click("#motion"); await p.waitForTimeout(400);
+  const light = () => p.evaluate(() => { const v = document.createElement("canvas"); v.width = 3; v.height = 3; const c = v.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(cv, 0, 0, 3, 3); return [...c.getImageData(0, 0, 3, 3).data].filter((_, i) => i % 4 === 1); });
+  const lit = await light(); assert.ok(lit[3] > 12 && lit[5] > 12, `the bright band should reach both sides (${lit})`);
+  await p.click("#reframe"); const back = good(await at(), "again"); assert.ok(Math.abs(back.y - r.y) < 1.5, "it remembers the last frame"); assert.ok(await p.locator("#keep").isVisible()); await p.click("#keep"); assert.ok(await p.locator("#save").isVisible());
+  await p.click("#reframe"); await p.mouse.click(r.X + r.W / 2, r.Y + r.H * .2); await p.focus("#frame"); await p.keyboard.press("Enter"); await wait(p, () => !knobs.hidden); await p.waitForTimeout(400); assert.notDeepEqual(await light(), lit, "a different part gives a different wallpaper"); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
 await it("nothing pinned covers a control or a scene at any medium or wide window size", async () => {
   const sizes = [[650, 860], [690, 900], [857, 990], [900, 720], [1000, 1300], [1024, 768], [1280, 700], [1512, 860], [1728, 1000]];
   for (const [width, height] of sizes) { const p = await page("mac", { viewport: { width, height } });
     for (const hash of ["", "#evergreen", "#night-train", "#every-sea", "#dead-stare", "#make"]) { await p.goto(U + "/?" + (hash.slice(1) || "home") + hash); if (hash === "#make") { await pick(p, fix("gps.jpg"), DONE); if (width !== 857) await p.click("#extra summary"); } else await p.waitForTimeout(700);
-      const bad = await p.evaluate(async () => { const out = new Set(), els = [...document.querySelectorAll("#knobs input, #extra summary, #save, #back, #remove, .pick, [aria-expanded=true]+.more :is(.get, .also)" + (location.hash ? "" : ", h1, #own, .copy p"))]; for (let y = 0; y <= stage.offsetHeight; y += 45) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width || !e.checkVisibility()) continue; for (const f of [.15, .85]) { const Y = r.top + r.height * f; if (Y < 0 || Y > innerHeight - 1) continue; const t = document.elementFromPoint(r.left + Math.min(r.width / 2, 60), Y); if (!(t && (t === e || e.contains(t) || t.contains(e) || t.closest("label")?.contains(e)))) out.add(`${e.id || e.name || e.className} under ${t?.id || t?.className || t?.tagName}`); } } } return [...out]; });
+      const bad = await p.evaluate(async () => { const out = new Set(), els = [...document.querySelectorAll("#knobs input, #extra summary, #save, #back, #remove, #reframe, .pick, [aria-expanded=true]+.more :is(.get, .also)" + (location.hash ? "" : ", h1, #own, .copy p"))]; for (let y = 0; y <= stage.offsetHeight; y += 45) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width || !e.checkVisibility()) continue; for (const f of [.15, .85]) { const Y = r.top + r.height * f; if (Y < 0 || Y > innerHeight - 1) continue; const t = document.elementFromPoint(r.left + Math.min(r.width / 2, 60), Y); if (!(t && (t === e || e.contains(t) || t.contains(e) || t.closest("label")?.contains(e)))) out.add(`${e.id || e.name || e.className} under ${t?.id || t?.className || t?.tagName}`); } } } return [...out]; });
       assert.deepEqual(bad, [], `${width} by ${height} ${hash}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
     await p.context().close(); }
   return sizes.length + " sizes";
