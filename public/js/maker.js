@@ -8,17 +8,17 @@ import { hand, sha256 } from "./files.js";
 import { addOwn } from "./setup.js";
 
 const PRIVACY = "Your picture stays on this device. It's never uploaded.";
-const FIRST = "Choose any picture and it turns into moving digits, ready to save as a wallpaper. Dead Stare is sitting in for now.";
-const FIRST_STILL = "Choose any picture and it turns into digits you can save as a still. On a Mac it saves as a moving wallpaper. Dead Stare is sitting in for now.";
+const FIRST = "Any photo turns into moving digits. Adjust it until you like it, then download it as a wallpaper.";
+const FIRST_STILL = "Any photo turns into digits. Adjust it until you like it, then download it as a still. On a Mac it downloads as a moving wallpaper.";
 
 export function Maker({ go, open, moving }) {
-  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), choose = $("choose"), file = $("file"), tell = $("tell"), note = $("say"), pickText = choose.querySelector("b"), pickIcon = icon("picture", 20);
-  choose.prepend(pickIcon); if (!isMac) $("sizes").remove();
+  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say");
+  if (!isMac) $("sizes").remove(); if (navigator.maxTouchPoints > 1) { $("droptitle").textContent = "Choose a picture"; $("dropsub").textContent = "Tap to open your photos"; }
   const say = (...t) => fill(note, ...t);
   const o = { zoom: 1, x: .5, y: .5, rows: 150, light: 0, depth: 1, letters: false, motion: "rain", colour: false, note: "" };
-  let lab, bits, pic, own = false, name = "", halt = null, taking = false, dirty = true, last = -1, going = 0, size = [3456, 2234];
+  let lab, bits, pic, blank, own = false, name = "", halt = null, taking = false, dirty = true, last = -1, going = 0, size = [3456, 2234];
 
-  this.reveal = on => { panel.hidden = cv.hidden = !on; if (!on) halt?.abort(); };
+  this.reveal = on => { panel.hidden = cv.hidden = !on; drop.hidden = !on || own; remove.hidden = !on || !own; if (!on) halt?.abort(); };
 
   this.fit = () => {
     const art = cv.parentNode, W0 = art.clientWidth, h = art.clientHeight, below = getComputedStyle(panel).position === "static", bare = !panel.offsetWidth, A = size[0] / size[1];
@@ -30,17 +30,17 @@ export function Maker({ go, open, moving }) {
     going = requestAnimationFrame(function f(t) {
       going = 0; if (!open() || !bits || !pic) return;
       const n = moving() ? Math.floor(t / 1000 * lab.FPS) % lab.FRAMES : Math.max(0, last);
-      if (!halt && (n !== last || dirty)) { bits.draw(n / lab.FRAMES, o); last = n; dirty = false; }
+      if (!halt && (n !== last || dirty)) { bits.draw(n / lab.FRAMES, own ? o : { ...o, motion: "rain" }); last = n; dirty = false; }
       if (moving()) going = requestAnimationFrame(f);                 // nothing is scheduled while the page is out of sight or out of focus
     });
   };
 
   const out = () => isMac ? knobs.elements.export.value : "still";
   const face = async () => {
-    stage.classList.toggle("demo", !own); panel.classList.toggle("demo", !own); knobs.hidden = saveBtn.hidden = !own; tell.textContent = own ? "Drag the picture to move it." : isMac ? FIRST : FIRST_STILL;
-    choose.classList.toggle("two", own); pickText.textContent = own ? "Another picture" : "Choose a picture"; pickIcon.toggleAttribute("hidden", own);
+    stage.classList.toggle("empty", !own); knobs.hidden = !own; drop.hidden = own; remove.hidden = !own || !!halt; tell.textContent = own ? "Drag the picture to move it." : isMac ? FIRST : FIRST_STILL;
+    if (own) panel.append(note); else drop.append(note);              // the message goes wherever the visitor is looking
     if (halt) return; const pass = await authorize(out(), size), dims = pass.ok ? `${pass.width} × ${pass.height}` : ""; if (halt) return;
-    fill(saveBtn, icon("down", 20), "Save ", el("span", {}, dims)); saveBtn.setAttribute("aria-label", `Save as a ${isMac ? "wallpaper" : "picture"}, ${dims.replace("×", "by")}`);
+    fill(saveBtn, icon("down", 20), "Download ", el("span", {}, dims)); saveBtn.setAttribute("aria-label", `Download as a ${isMac ? "wallpaper" : "picture"}, ${dims.replace("×", "by")}`);
   };
 
   /* load the drawing engine the first time it's needed */
@@ -53,7 +53,8 @@ export function Maker({ go, open, moving }) {
     face(); if (!note.hasChildNodes()) say(PRIVACY);
     if (!bits) {
       if (!await wake()) return;
-      if (!pic) { const i = new Image(); i.src = "previews/bits.webp"; await i.decode(); pic ??= lab.read(i, i.naturalWidth, i.naturalHeight); }
+      if (!blank) { const c = document.createElement("canvas"); c.width = 64; c.height = 40; c.getContext("2d").fillRect(0, 0, 64, 40); blank = lab.read(c, 64, 40); }
+      pic ??= blank;                                                 // with no picture yet, only the rain falls
       bits.picture(pic); bits.note(o.note); face();
     }
     if (open()) this.fit();
@@ -75,6 +76,8 @@ export function Maker({ go, open, moving }) {
     finally { img?.removeAttribute("src"); file.value = ""; taking = false; }
   };
   file.onchange = () => take(file.files[0]);
+  /* back to an empty frame. The sliders stay where they were, so the next picture starts from the same look */
+  remove.onclick = () => { if (halt || !own) return; own = false; pic = blank; name = ""; Object.assign(o, { zoom: 1, x: .5, y: .5 }); knobs.elements.zoom.value = 0; bits?.picture(pic); turn(); face(); say(PRIVACY); this.fit(); file.focus({ preventScroll: true }); };
   $("back").onclick = () => go("");
   addEventListener("paste", e => { const f = [...e.clipboardData?.files ?? []][0]; if (f) { e.preventDefault(); take(f); } });
   const hasFile = e => [...e.dataTransfer?.types ?? []].includes("Files"); let over;
@@ -96,10 +99,10 @@ export function Maker({ go, open, moving }) {
   cv.addEventListener("wheel", e => { if (!own || !e.ctrlKey) return; e.preventDefault(); const z = knobs.elements.zoom; z.value = +z.value - e.deltaY * 1.2; turn(); dirty = true; this.tick(); }, { passive: false });
 
   /* ---- saving. One path for every kind of export: ask, make, hand over ---- */
-  const progress = p => { saveBtn.style.setProperty("--done", p * 100 + "%"); saveBtn.textContent = `Saving ${Math.round(p * 100)}%`; };
+  const progress = p => { saveBtn.style.setProperty("--done", p * 100 + "%"); saveBtn.textContent = `Drawing ${Math.round(p * 100)}%`; };
   saveBtn.onclick = async () => {
     if (halt) return; halt = new AbortController(); const { signal } = halt;
-    choose.hidden = true; stop.hidden = false; saveBtn.classList.add("busy"); progress(0);
+    remove.hidden = true; stop.hidden = false; saveBtn.classList.add("busy"); progress(0);
     try {
       const pass = await authorize(out(), size);                       // the one gate. See exports.js
       if (!pass.ok) { say(pass.reason === "locked" ? "That size isn't free. Try another one." : "That size isn't available."); return; }
@@ -115,7 +118,7 @@ export function Maker({ go, open, moving }) {
       if (isMac) sha256(blob).then(h => addOwn(title, h)).catch(() => {});
     } catch (e) {
       if (e?.name === "AbortError") say(PRIVACY); else { console.warn(e); report("export_failed"); say("That didn't save. Try again, or make the digits bigger."); }
-    } finally { halt = null; saveBtn.classList.remove("busy"); choose.hidden = false; stop.hidden = true; face(); dirty = true; this.tick(); }
+    } finally { halt = null; saveBtn.classList.remove("busy"); stop.hidden = true; face(); dirty = true; this.tick(); }
   };
   stop.onclick = () => halt?.abort();
 }

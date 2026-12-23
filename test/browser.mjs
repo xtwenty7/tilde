@@ -96,7 +96,26 @@ await it("Windows, iPad and iPhone get something they can use, and no dead ends"
 
 await it("the maker keeps working: size choice, cancel, back, letters, paused", async () => {
   const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, fix("tiny.avif"), DONE); assert.match(await p.locator("#save").textContent(), /1280 × 720|1280 × 800/); await p.locator("#sizes label", { hasText: "Half size" }).click(); await wait(p, () => /640 ×/.test(document.getElementById("save").textContent)); await p.locator("#knobs label", { hasText: "Letters" }).click(); await p.locator("#sizes label", { hasText: "Full size" }).click();
-  await p.click("#save"); await wait(p, () => /Saving [1-9]/.test(document.getElementById("save").textContent)); await p.click("#stop"); await wait(p, () => /^Save \d/.test(document.getElementById("save").textContent)); await p.click("#back"); assert.ok(await p.locator("#list").isVisible()); assert.equal(await p.evaluate(() => location.hash), ""); assert.deepEqual(p.bad, []); await p.context().close();
+  await p.click("#save"); await wait(p, () => /Drawing [1-9]/.test(document.getElementById("save").textContent)); await p.click("#stop"); await wait(p, () => /^Download \d/.test(document.getElementById("save").textContent)); await p.click("#back"); assert.ok(await p.locator("#list").isVisible()); assert.equal(await p.evaluate(() => location.hash), ""); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("a picture can be taken away again, and the next one starts clean", async () => {
+  const p = await page("mac"); await p.goto(U + "/#make"); await wait(p, () => cv.width > 300); assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#knobs").isVisible()); assert.ok(!await p.locator("#remove").isVisible());
+  await pick(p, fix("gps.jpg"), DONE); assert.ok(!await p.locator("#drop").isVisible()); assert.ok(await p.locator("#save").isVisible()); await p.locator("[name=depth]").fill("90"); await p.locator("[name=zoom]").fill("80"); await p.click("#remove");
+  assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#save").isVisible()); assert.equal(await p.evaluate(() => file.files.length), 0); assert.equal(await p.locator("[name=zoom]").inputValue(), "0");
+  await pick(p, fix("gps.jpg"), DONE); assert.ok(await p.locator("#save").isVisible(), "the same picture can be chosen again"); assert.equal(await p.locator("[name=depth]").inputValue(), "90", "the look is kept");
+  await p.click("#save"); await wait(p, () => /Drawing [1-9]/.test(save.textContent)); assert.ok(!await p.locator("#remove").isVisible(), "no removing it half-way through a save"); await p.click("#stop"); await wait(p, () => /^Download \d/.test(save.textContent)); assert.ok(await p.locator("#remove").isVisible());
+  await p.click("#remove"); await p.setInputFiles("#file", { name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a picture") }); await wait(p, () => /isn't a picture/.test(document.querySelector("#drop #say")?.textContent)); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("nothing pinned covers a control or a scene at any medium or wide window size", async () => {
+  const sizes = [[690, 900], [857, 990], [900, 720], [1000, 1300], [1024, 768], [1280, 700], [1512, 860], [1728, 1000]];
+  for (const [width, height] of sizes) { const p = await page("mac", { viewport: { width, height } });
+    for (const hash of ["#lantern-boat", "#make"]) { await p.goto(U + "/?" + hash.slice(1) + hash); if (hash === "#make") await pick(p, fix("gps.jpg"), DONE); else await p.waitForTimeout(300);
+      const bad = await p.evaluate(async () => { const out = new Set(), els = [...document.querySelectorAll("#knobs input, #save, #back, #remove, .pick, .more .get, h1")]; for (let y = 0; y <= stage.offsetHeight; y += 45) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width) continue; for (const f of [.15, .85]) { const Y = r.top + r.height * f; if (Y < 0 || Y > innerHeight - 1) continue; const t = document.elementFromPoint(r.left + Math.min(r.width / 2, 60), Y); if (!(t && (t === e || e.contains(t) || t.contains(e) || t.closest("label")?.contains(e)))) out.add(`${e.id || e.name || e.className} under ${t?.id || t?.className || t?.tagName}`); } } } return [...out]; });
+      assert.deepEqual(bad, [], `${width} by ${height} ${hash}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
+    await p.context().close(); }
+  return sizes.length + " sizes";
 });
 
 await it("the live endpoint refuses the wrong things and slows down a flood", async () => {
