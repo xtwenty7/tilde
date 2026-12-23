@@ -38,7 +38,7 @@ If Wrangler says the Worker was last changed in the dashboard, that's the old dr
 | --- | --- |
 | Swap or add a download | Put it in `public/wallpapers` or `public/stills`, then `npm run manifest` to redo the checksums |
 | Change the drawing engine | Edit `engine/engine.js`, then `npm run build` |
-| Point security.txt at your repo | `npm run set-repo -- owner/repo`, then turn on private vulnerability reporting in the repo's settings |
+| Change where security reports go | `npm run set-repo -- owner/repo`. That repo has to be public, with private vulnerability reporting on |
 | See what's being blocked | Cloudflare dashboard, Workers, tilde-wallpapers, Observability. Or `npx wrangler tail` |
 | Charge for an export later | Change `access` in `public/js/exports.js`, and read the next section first |
 

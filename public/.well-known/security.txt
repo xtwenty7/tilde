@@ -1,6 +1,6 @@
 # Found a security problem in Tilde? Thank you. Please report it privately here.
 Contact: https://github.com/xtwenty7/tilde/security/advisories/new
-Policy: https://github.com/xtwenty7/tilde/security/policy
+Policy: https://tilde-wallpapers.tilde-live.workers.dev/security-policy.txt
 Preferred-Languages: en
 Canonical: https://tilde-wallpapers.tilde-live.workers.dev/.well-known/security.txt
 Expires: 2027-06-30T00:00:00.000Z

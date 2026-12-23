@@ -1,0 +1,23 @@
+Tilde security policy
+
+HOW TO REPORT
+Report it privately here, not in public:
+https://github.com/xtwenty7/tilde/security/advisories/new
+Say what you found, how to repeat it, and what someone could do with it.
+This is a small project run in spare time. You should hear back within a week.
+
+FAIR GAME
+- https://tilde-wallpapers.tilde-live.workers.dev/
+- The code at https://github.com/xtwenty7/tilde
+- Getting past the checks on pictures in "Make your own"
+- Getting anything into our logs that isn't on our own list of reasons
+- Getting script or markup to run on the page
+- Making a download differ from its published checksum
+
+PLEASE DON'T
+- Flood the site. The endpoint takes 10 requests a minute from one visitor,
+  so there's no need to find the limit by force
+- Go after Cloudflare, GitHub or any account that isn't yours
+- Use anyone else's pictures or data
+
+If you stay inside this, we won't take action against you for testing.

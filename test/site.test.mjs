@@ -34,7 +34,7 @@ test("Cloudflare is told to keep as little as it can", async () => {
 });
 
 test("security.txt is complete and in date", async t => {
-  const s = await text("public/.well-known/security.txt"); assert.match(s, /^Contact: https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/security\/advisories\/new$/m); assert.ok(!/@|mailto:/.test(s)); const until = Date.parse(/^Expires: (.+)$/m.exec(s)[1]);
+  const s = await text("public/.well-known/security.txt"); assert.match(s, /^Contact: https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/security\/advisories\/new$/m); assert.ok(!/@|mailto:/.test(s)); const contact = /^Contact: (.+)$/m.exec(s)[1]; for (const f of ["public/security-policy.txt", "SECURITY.md"]) assert.ok((await text(f)).includes(contact), `${f} gives a different contact`); assert.match(s, /^Policy: https:\/\/[^/]+\/security-policy\.txt$/m); const until = Date.parse(/^Expires: (.+)$/m.exec(s)[1]);
   assert.ok(until > Date.now() + 14 * 864e5, "Expires is less than two weeks away: set a new date"); assert.ok(until < Date.now() + 366 * 864e5, "Expires should be under a year away");
   assert.ok(!/github\.com\/(username|user|owner)\/|\/repo\/security/i.test(s), "security.txt points at the example name, which could be a stranger's account. Run: npm run set-repo -- your-name/your-repo");
   if (s.includes("__OWNER__")) t.diagnostic('security.txt still has the placeholder link. When the repo is public: npm run set-repo -- owner/repo');
