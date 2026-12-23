@@ -6,12 +6,13 @@ import { FILES } from "./manifest.js";
 import { mb, hand } from "./files.js";
 import { Maker } from "./maker.js";
 import { setup, desk } from "./setup.js";
+import { dust } from "./dust.js";
 
 const stage = $("stage"), film = $("film"), lens = $("lens"), picks = $("picks"), list = $("list"), motion = $("motion"), shut = $("alone");
 document.documentElement.classList.toggle("other", !isMac); document.documentElement.classList.toggle("touch", matchMedia("(hover:none)").matches);
 for (const e of document.querySelectorAll("[data-device]")) e.textContent = device;
 
-/* ---- the eight icons, each with a card rolled up behind it ---- */
+/* ---- the eight icons, each with a few words waiting behind it ---- */
 const bytes = path => FILES[path]?.bytes ?? 0;
 const still = (s, shape) => ({ path: `stills/${s.slug}-${shape}.jpg`, name: `${s.name} - Tilde.jpg` });
 const offer = s => {
@@ -57,13 +58,14 @@ async function show(f) {
   if (mine) { now = f; held = false; film.pause(); return maker.start(); }
   const s = find(f) ?? HOME, first = !now; f = now = s.slug; if (s === HOME) held = false;
   stage.classList.toggle("open", s !== HOME); for (const b of list.querySelectorAll(".pick")) b.setAttribute("aria-expanded", b.dataset.f === f);
+  dust.open(list.querySelector("[aria-expanded=true]+.more"));
   film.removeAttribute("src"); film.poster = `previews/${f}.webp`; film.load(); frame(); film.setAttribute("aria-label", s.alt); if (!first && !calm.matches) film.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
   if (paused) return; if (!got[f] && !held && s !== HOME) { await new Promise(r => setTimeout(r, 420)); if (now !== f) return; }        // a glance costs nothing: the clip is only fetched for someone who stays
   const u = await clip(f); if (now === f) { film.src = u; play(); }
 }
 const route = hash => { try { history.replaceState(null, "", hash || location.pathname); } catch { } };
 
-/* point at an icon and it stops and unrolls. Click, tap or press Enter and it stays open until you close it */
+/* point at an icon and it stops and lets its dust out. Click, tap or press Enter and it stays open until you close it */
 let soon, held = false; const HOLD = 110, LET_GO = 260;
 const later = (f, ms) => { clearTimeout(soon); soon = setTimeout(() => { if (now === "make" || now === (f || HOME.slug) || stage.classList.contains("alone")) return; if (held) { held = false; route(""); } show(f); }, ms); };
 const close = () => { clearTimeout(soon); held = false; route(""); show(""); };
@@ -87,10 +89,11 @@ const label = () => fill(motion, icon(paused ? "play" : "pause", 18), paused ? "
 motion.onclick = () => { paused = !paused; label(); settle(); if (now !== "make" && !film.src) show(now); }; label();
 
 /* ---- stop drawing when nobody is looking ---- */
-const settle = () => { stage.classList.toggle("still", !moving()); play(); maker.tick(); desk.play(); };
+const settle = () => { stage.classList.toggle("still", !moving()); play(); maker.tick(); desk.play(); dust.tick(); };
 onAwake(settle);
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(stage);
-new ResizeObserver(() => now && frame()).observe(lens.parentNode);
+new ResizeObserver(() => { if (now) { frame(); dust.fit(); } }).observe(lens.parentNode);
+dust.init(moving);
 
 setup({ clip, calm: () => paused || !awake() });
 const go = () => { const h = location.hash.slice(1); if (!h || h === "make" || find(h)) { held = !!find(h); show(h); if (held) desk.scene(find(h)); } };
