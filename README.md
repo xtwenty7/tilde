@@ -3,7 +3,7 @@
 Free live wallpapers for Mac, drawn entirely in letters, and a maker that turns your own picture into one. Live at https://tilde-wallpapers.tilde-live.workers.dev/
 
 - **Eight scenes**, 3456 × 2234 MP4, all free.
-- **Make your own** runs in the browser. Pictures are never uploaded.
+- **Feed it a photo** turns a visitor's own picture into a wallpaper, in the browser. Pictures are never uploaded.
 - **Not on a Mac?** You can save any scene, or your own picture, as a still.
 
 It's also a security exercise: a small real site, hardened on purpose, so it can be tested and written about. [ARCHITECTURE.md](ARCHITECTURE.md) has the trust boundary, the threats and what's deliberately left open. [SECURITY.md](SECURITY.md) says how to report a problem.
@@ -42,7 +42,7 @@ If Wrangler says the Worker was last changed in the dashboard, that's the old dr
 | See what's being blocked | Cloudflare dashboard, Workers, tilde-wallpapers, Observability. Or `npx wrangler tail` |
 | Charge for an export later | Change `access` in `public/js/exports.js`, and read the next section first |
 
-## About charging for "Make your own"
+## About charging for "Feed it a photo"
 
 Every save already goes through one function, `authorize` in `public/js/exports.js`, so locking an export is a one-word change and the page already handles "no".
 
@@ -54,7 +54,7 @@ Every save already goes through one function, `authorize` in `public/js/exports.
 public/          everything visitors can fetch
   _headers       security headers, applied by Cloudflare
   js/guard.js    checks a picture before the browser opens it
-  js/maker.js    "Make your own"
+  js/maker.js    "Feed it a photo"
   js/exports.js  the one gate for exports
   js/report.js   sends one word when something fails
   js/bits.js     built from engine/

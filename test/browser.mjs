@@ -35,7 +35,7 @@ const size = async (p, name) => { if (!await p.evaluate(() => extra.open)) await
 
 await it("every scene opens and offers its own file, and nothing breaks the policy", async () => {
   const p = await page("mac"); await p.goto(U); await p.waitForTimeout(500);
-  for (const b of await p.locator(".pick").all()) { await b.click(); const h = await p.locator("[aria-expanded=true]+.more .get").getAttribute("href"); assert.equal((await p.request.head(U + "/" + h)).status(), 200, h); await wait(p, () => film.currentTime > 0); }
+  for (const b of await p.locator(".pick").all()) { await b.click({ force: true }); const h = await p.locator("[aria-expanded=true]+.more .get").getAttribute("href"); assert.equal((await p.request.head(U + "/" + h)).status(), 200, h); await wait(p, () => film.currentTime > 0); }
   assert.equal(await p.locator(".pick").count(), 8); assert.ok(p.sent.every(r => r.url().startsWith(U) || r.url().startsWith("blob:"))); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
@@ -97,7 +97,7 @@ await it("Windows, iPad and iPhone get something they can use, and no dead ends"
 
 await it("the maker keeps working: size choice, cancel, back, letters, paused", async () => {
   const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, fix("tiny.avif"), DONE); assert.match(await p.locator("#save").textContent(), /1280 × 720|1280 × 800/); await size(p, "Half"); await wait(p, () => /640 ×/.test(document.getElementById("save").textContent)); await p.locator("#knobs label", { hasText: "Letters" }).click(); await size(p, "Full");
-  await p.click("#save"); await wait(p, () => /Drawing [1-9]/.test(document.getElementById("save").textContent)); await p.click("#stop"); await wait(p, () => /^Download \d/.test(document.getElementById("save").textContent)); await p.click("#back"); assert.ok(await p.locator("#list").isVisible()); assert.equal(await p.evaluate(() => location.hash), ""); assert.deepEqual(p.bad, []); await p.context().close();
+  await p.click("#save"); await wait(p, () => /Drawing [1-9]/.test(document.getElementById("save").textContent)); await p.click("#stop"); await wait(p, () => /^Download \d/.test(document.getElementById("save").textContent)); await p.click("#back"); assert.ok(await p.locator("#own").isVisible()); assert.equal(await p.evaluate(() => location.hash), ""); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
 await it("a picture can be taken away again, and the next one starts clean", async () => {
@@ -110,13 +110,25 @@ await it("a picture can be taken away again, and the next one starts clean", asy
 });
 
 await it("nothing pinned covers a control or a scene at any medium or wide window size", async () => {
-  const sizes = [[690, 900], [857, 990], [900, 720], [1000, 1300], [1024, 768], [1280, 700], [1512, 860], [1728, 1000]];
+  const sizes = [[650, 860], [690, 900], [857, 990], [900, 720], [1000, 1300], [1024, 768], [1280, 700], [1512, 860], [1728, 1000]];
   for (const [width, height] of sizes) { const p = await page("mac", { viewport: { width, height } });
-    for (const hash of ["#lantern-boat", "#make"]) { await p.goto(U + "/?" + hash.slice(1) + hash); if (hash === "#make") { await pick(p, fix("gps.jpg"), DONE); if (width !== 857) await p.click("#extra summary"); } else await p.waitForTimeout(300);
-      const bad = await p.evaluate(async () => { const out = new Set(), els = [...document.querySelectorAll("#knobs input, #extra summary, #save, #back, #remove, .pick, .more .get, h1")]; for (let y = 0; y <= stage.offsetHeight; y += 45) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width || !e.checkVisibility()) continue; for (const f of [.15, .85]) { const Y = r.top + r.height * f; if (Y < 0 || Y > innerHeight - 1) continue; const t = document.elementFromPoint(r.left + Math.min(r.width / 2, 60), Y); if (!(t && (t === e || e.contains(t) || t.contains(e) || t.closest("label")?.contains(e)))) out.add(`${e.id || e.name || e.className} under ${t?.id || t?.className || t?.tagName}`); } } } return [...out]; });
+    for (const hash of ["", "#evergreen", "#night-train", "#every-sea", "#dead-stare", "#make"]) { await p.goto(U + "/?" + (hash.slice(1) || "home") + hash); if (hash === "#make") { await pick(p, fix("gps.jpg"), DONE); if (width !== 857) await p.click("#extra summary"); } else await p.waitForTimeout(700);
+      const bad = await p.evaluate(async () => { const out = new Set(), els = [...document.querySelectorAll("#knobs input, #extra summary, #save, #back, #remove, .pick, [aria-expanded=true]+.more :is(.get, .also)" + (location.hash ? "" : ", h1, #own, .copy p"))]; for (let y = 0; y <= stage.offsetHeight; y += 45) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width || !e.checkVisibility()) continue; for (const f of [.15, .85]) { const Y = r.top + r.height * f; if (Y < 0 || Y > innerHeight - 1) continue; const t = document.elementFromPoint(r.left + Math.min(r.width / 2, 60), Y); if (!(t && (t === e || e.contains(t) || t.contains(e) || t.closest("label")?.contains(e)))) out.add(`${e.id || e.name || e.className} under ${t?.id || t?.className || t?.tagName}`); } } } return [...out]; });
       assert.deepEqual(bad, [], `${width} by ${height} ${hash}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
     await p.context().close(); }
   return sizes.length + " sizes";
+});
+
+await it("pointing at an icon stops it and unrolls its card, and a click keeps it open", async () => {
+  const p = await page("mac"); await p.goto(U); await wait(p, () => film.currentTime > 0); const open = () => p.evaluate(() => document.querySelector("[aria-expanded=true]")?.dataset.f ?? ""), at = async f => { const r = await p.locator(`[data-f=${f}]`).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); }, away = () => p.mouse.move(640, 20), drift = f => p.evaluate(f => { const r = document.querySelector(`[data-f=${f}]`).parentNode.getBoundingClientRect(); return r.x + "," + r.y; }, f);
+  assert.deepEqual(await p.locator(".bar button:visible, .bar a:visible").evaluateAll(l => l.map(e => e.textContent)), ["Tilde", "Hold still"], "one button at the top");
+  let a = await drift("drift"); await p.waitForTimeout(600); assert.notEqual(await drift("drift"), a, "it should be floating");
+  await at("drift"); await wait(p, () => document.querySelector("[data-f=drift]").getAttribute("aria-expanded") === "true"); await p.waitForTimeout(120); a = await drift("drift"); await p.waitForTimeout(600); assert.equal(await drift("drift"), a, "it should have stopped"); assert.ok(await p.locator("[data-f=drift]+.more .get").isVisible()); assert.match(await p.evaluate(() => film.poster), /drift/); await wait(p, () => film.currentTime > 0 && !film.paused);
+  const g = await p.locator("[data-f=drift]+.more .get").boundingBox(); await p.mouse.move(g.x + 20, g.y + 20, { steps: 8 }); await p.waitForTimeout(500); assert.equal(await open(), "drift", "the pointer can travel to the button"); await away(); await wait(p, () => !document.querySelector("[aria-expanded=true]")); assert.match(await p.evaluate(() => film.poster), /walk/); assert.equal(await p.evaluate(() => location.hash), "");
+  await at("quicksilver"); await p.waitForTimeout(250); await at("dead-stare"); await wait(p, () => document.querySelector("[data-f=dead-stare]").getAttribute("aria-expanded") === "true"); assert.equal(await p.locator("[aria-expanded=true]").count(), 1); assert.ok(!p.sent.some(r => r.url().endsWith("previews/quicksilver.mp4")), "a glance shouldn't download a clip");
+  await p.locator("[data-f=dead-stare]").click(); await away(); await p.waitForTimeout(600); assert.equal(await open(), "dead-stare", "a click keeps it open"); assert.equal(await p.evaluate(() => location.hash), "#dead-stare"); await p.click("[aria-expanded=true]+.more .also"); assert.ok(await p.locator("#alone").isVisible()); assert.deepEqual(await p.evaluate(() => [lens.clientWidth, lens.clientHeight]), [1280, 800]); await p.keyboard.press("Escape"); assert.ok(!await p.locator("#alone").isVisible()); assert.equal(await open(), "dead-stare"); await p.keyboard.press("Escape"); assert.equal(await open(), "");
+  await p.locator("[data-f=evergreen]").focus(); await p.keyboard.press("Enter"); assert.equal(await open(), "evergreen", "works from the keyboard"); await p.mouse.click(640, 500); await wait(p, () => !document.querySelector("[aria-expanded=true]"));
+  await p.click("#motion"); assert.equal(await p.locator("#motion").textContent(), "Carry on"); await p.waitForTimeout(120); a = await drift("drift"); await p.waitForTimeout(500); assert.equal(await drift("drift"), a); assert.ok(await p.evaluate(() => film.paused)); await p.click("#motion"); await wait(p, () => !film.paused); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
 await it("the live endpoint refuses the wrong things and slows down a flood", async () => {

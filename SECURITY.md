@@ -7,7 +7,7 @@ This is a small project run in spare time. You should hear back within a week.
 ## Fair game
 
 - https://tilde-wallpapers.tilde-live.workers.dev/ and everything in this repository
-- Getting past the checks on pictures in "Make your own"
+- Getting past the checks on pictures in "Feed it a photo"
 - Getting anything into the logs that isn't on the list of reasons
 - Getting script or markup to run on the page
 - Making a published file differ from its checksum without a test noticing

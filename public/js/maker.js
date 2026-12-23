@@ -1,4 +1,4 @@
-/** "Make your own". Everything happens on this page: the picture is never sent anywhere. */
+/** "Feed it a photo": make your own wallpaper. Everything happens on this page: the picture is never sent anywhere. */
 import { $, el, fill, icon } from "./dom.js";
 import { isMac } from "./env.js";
 import { inspect, decode, safeName, safeNote, Rejected, REASONS } from "./guard.js";
@@ -12,7 +12,7 @@ const FIRST = "Any photo turns into moving digits. Adjust it until you like it, 
 const FIRST_STILL = "Any photo turns into digits. Adjust it until you like it, then download it as a still. On a Mac it downloads as a moving wallpaper.";
 
 export function Maker({ go, open, moving }) {
-  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say"), view = $("view"), wbar = $("wbar"), wname = $("wname");
+  const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say"), view = $("view"), wbar = $("wbar"), wname = $("wname"), title = $("mtitle");
   if (!isMac) $("sizes").remove(); if (navigator.maxTouchPoints > 1) { $("droptitle").textContent = "Choose a picture"; $("dropsub").textContent = "Tap to open your photos"; }
   const say = (...t) => fill(note, ...t);
   const o = { zoom: 1, x: .5, y: .5, rows: 150, light: 0, depth: 1, letters: false, motion: "rain", colour: false, note: "" };
@@ -38,7 +38,7 @@ export function Maker({ go, open, moving }) {
 
   const out = () => isMac ? knobs.elements.export.value : "still";
   const face = async () => {
-    stage.classList.toggle("empty", !own); knobs.hidden = view.hidden = wbar.hidden = !own; drop.hidden = own; remove.hidden = !!halt; tell.textContent = isMac ? FIRST : FIRST_STILL; wname.textContent = name;
+    stage.classList.toggle("empty", !own); knobs.hidden = view.hidden = wbar.hidden = !own; drop.hidden = own; remove.hidden = !!halt; tell.textContent = isMac ? FIRST : FIRST_STILL; wname.textContent = name; title.textContent = own ? "Make it yours" : "Feed it a photo";
     if (own) panel.append(note); else drop.append(note);              // the message goes wherever the visitor is looking
     if (halt) return; const pass = await authorize(out(), size), dims = pass.ok ? `${pass.width} × ${pass.height}` : ""; if (halt) return;
     fill(saveBtn, icon("down", 20), "Download ", el("span", {}, dims)); saveBtn.setAttribute("aria-label", `Download as a ${isMac ? "wallpaper" : "picture"}, ${dims.replace("×", "by")}`);
