@@ -50,14 +50,18 @@ test("one home on IPv6 counts as one visitor", () => { assert.equal(visitorKey("
 test("with no rate limiter, or a broken one, it refuses to work", async () => {
   assert.equal((await call({}, { ...env(), REPORT_LIMIT: undefined })).r.status, 503);
   const x = await call({}, { ...env(), REPORT_LIMIT: { limit: async () => { throw new Error("CANARY"); } } }); assert.equal(x.r.status, 500); assert.ok(!x.lines[0].text.includes("CANARY")); assert.equal(x.log[0].event, "worker_error");
+  for (const [status, REPORT_LIMIT] of [[503, undefined], [500, { limit: async () => { throw new Error("down"); } }]]) { const y = await call({}, { ...env(), REPORT_LIMIT }, "/api/report?CANARY"); assert.equal(y.r.status, status); assert.equal(y.lines.length, 0, "words after a ? never bring a log line with them, even when something breaks"); }
 });
 
 test("its answers carry strict headers and never allow other sites in", async () => {
-  for (const init of [{}, { method: "GET", body: undefined }, { headers: { Origin: "https://evil.example" } }]) { const { r } = await call(init); for (const h of ["Content-Security-Policy", "Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "X-Frame-Options"]) assert.ok(r.headers.get(h), h); assert.equal(r.headers.get("Access-Control-Allow-Origin"), null); assert.equal(r.headers.get("Set-Cookie"), null); assert.equal(r.headers.get("Cache-Control"), "no-store"); }
+  for (const init of [{}, { method: "GET", body: undefined }, { headers: { Origin: "https://evil.example" } }]) { const { r } = await call(init); for (const h of ["Content-Security-Policy", "Cross-Origin-Opener-Policy", "Cross-Origin-Resource-Policy", "Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "X-Frame-Options"]) assert.ok(r.headers.get(h), h); assert.equal(r.headers.get("Access-Control-Allow-Origin"), null); assert.equal(r.headers.get("Set-Cookie"), null); assert.equal(r.headers.get("Cache-Control"), "no-store"); }
 });
 
-test("words added to the address are refused and never logged", async () => {
+test("words added to the address are refused, rate-limited, and never logged", async () => {
   for (const path of ["/api/report?CANARY", "/api/report?x=CANARY&code=file_empty"]) for (const init of [{}, { method: "GET", body: undefined }, { headers: { Origin: "https://evil.example" } }]) { const { r, lines } = await call(init, env(), path); assert.equal(r.status, 404); assert.equal(lines.length, 0); }
+  const e = env(2, 5); const statuses = []; let totalLines = 0;
+  for (let i = 0; i < 4; i++) { const { r, lines } = await call({}, e, "/api/report?CANARY"); statuses.push(r.status); totalLines += lines.length; }
+  assert.deepEqual(statuses, [404, 404, 429, 429]); assert.equal(totalLines, 0);
 });
 
 test("other addresses", async () => { assert.equal((await call({}, env(), "/api/admin")).r.status, 404); assert.equal((await call({}, env(), "/api/report/")).r.status, 404); assert.equal(await (await call({ method: "GET", body: undefined }, env(), "/")).r.text(), "asset"); });

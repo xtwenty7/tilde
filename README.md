@@ -28,7 +28,7 @@ You need [Node](https://nodejs.org) 22 or newer.
 ```sh
 npm install
 npm run dev            # the real Worker and headers, on your own machine
-npm test               # 37 checks, a few seconds
+npm test               # 38 checks, a few seconds
 npm run test:browser   # the whole site in Chrome, about three minutes
 ```
 

@@ -18,8 +18,9 @@ const PATH = "/api/report", MAX_BODY = 96;                     // the longest va
 const HEADERS = {
   "Cache-Control": "no-store",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
-  "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
+  "Permissions-Policy": "accelerometer=(), camera=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()",
   "Referrer-Policy": "no-referrer",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "X-Content-Type-Options": "nosniff",
@@ -70,10 +71,10 @@ async function refused(env, status, event, code, extra) {
 }
 
 async function report(request, env, url) {
-  if (url.search) return reply(404);                         // never logged: Cloudflare stores the address beside each line, so this would let a stranger write in our log
-  if (!env.REPORT_LIMIT || !env.LOG_LIMIT) { log("error", "worker_error", "limiter_missing"); return reply(503); }   // no limiter, no service
+  if (!env.REPORT_LIMIT || !env.LOG_LIMIT) { if (!url.search) log("error", "worker_error", "limiter_missing"); return reply(503); }   // no limiter, no service
   const { success } = await env.REPORT_LIMIT.limit({ key: visitorKey(request.headers.get("CF-Connecting-IP")) });
-  if (!success) return refused(env, 429, "rate_limited", "report", { "Retry-After": "60" });
+  if (!success) return url.search ? reply(429, { "Retry-After": "60" }) : refused(env, 429, "rate_limited", "report", { "Retry-After": "60" });
+  if (url.search) return reply(404);                         // never logged: Cloudflare stores the address beside each line, so this would let a stranger write in our log
 
   if (request.method !== "POST") return refused(env, 405, "report_rejected", "method", { Allow: "POST" });
   if (request.headers.get("Origin") !== url.origin) return refused(env, 403, "report_rejected", "origin");
@@ -96,7 +97,7 @@ export default {
       if (url.pathname.startsWith("/api/")) return reply(404);
       return await env.ASSETS.fetch(request);
     } catch {
-      log("error", "worker_error", "unexpected");             // no message or stack: they can carry request data
+      if (!url.search) log("error", "worker_error", "unexpected");   // no message or stack: they can carry request data. Nor can anything after a "?" bring a line with it
       return reply(500);
     }
   },

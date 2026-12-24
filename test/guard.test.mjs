@@ -17,7 +17,7 @@ test("reads the true type and size of every kind it accepts", async () => {   //
 test("goes by the bytes, not the name or the claimed type", async () => {
   const jpg = await fix("gps.jpg");
   assert.equal((await inspect(new File([jpg], "holiday.png", { type: "image/svg+xml" }))).type, "image/jpeg");
-  for (const [what, bytes] of [["svg", '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'], ["html", "<!doctype html><script>alert(1)</script>"], ["gif", "GIF89a\x01\0\x01\0"], ["pdf", "%PDF-1.7"], ["zip", "PK\x03\x04"], ["bmp", "BM000000"], ["tiff", "II*\0"], ["mp4", "\0\0\0\x18ftypisom\0\0\0\0isom"], ["exe", "MZ\x90\0"], ["almost a jpeg", "\xff\xd8"], ["one byte", "x"]])
+  for (const [what, bytes] of [["svg", '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'], ["html", "<!doctype html><script>alert(1)</script>"], ["gif", "GIF89a\x01\0\x01\0"], ["pdf", "%PDF-1.7"], ["zip", "PK\x03\x04"], ["bmp", "BM000000"], ["tiff", "II*\0"], ["mp4", "\0\0\0\x18ftypisom\0\0\0\0isom"], ["an animated avif", "\0\0\0\x2cftypavis\0\0\0\0avifavismsf1iso8mif1miafMA1B"], ["one that hides it", "\0\0\0\x1cftypavif\0\0\0\0mif1avis"], ["exe", "MZ\x90\0"], ["almost a jpeg", "\xff\xd8"], ["one byte", "x"]])
     await assert.rejects(inspect(new File([Buffer.from(bytes, "latin1")], "cat.jpg", { type: "image/jpeg" })), says("bad_magic_bytes"), what);
 });
 
@@ -58,6 +58,19 @@ test("names and words are reduced to something harmless", () => {
   assert.equal(safeName('"><img src=x onerror=alert(1)>.png'), "img src x onerror alert 1"); assert.equal(safeName("../../etc/passwd"), "My wallpaper"); assert.equal(safeName("IMG_0042.HEIC"), "IMG_0042"); assert.equal(safeName(""), "My wallpaper");
   assert.equal(safeName("夜の猫.jpg"), "夜の猫"); assert.equal(safeName("a\u202Egpj.exe"), "a gpj"); assert.ok(safeName("x".repeat(500) + ".png").length <= LIMITS.maxName);
   assert.equal(safeNote("  hi\u0000\u202E there\n"), "hi  there"); assert.equal([...safeNote("🌙".repeat(400))].length, LIMITS.maxNote);
+});
+
+test("reads HEIC and AVIF files that write their box sizes the unusual ways, and refuses the ones that lie", async () => {
+  const avif = Buffer.from(await fix("tiny.avif")), metaAt = avif.indexOf("meta") - 4;
+  const ftyp = avif.subarray(0, metaAt), rest = avif.subarray(metaAt);
+  const free64 = Buffer.alloc(24); free64.writeUInt32BE(1, 0); free64.write("free", 4, "latin1"); free64.writeBigUInt64BE(24n, 8);
+  assert.deepEqual(await inspect(new Blob([Buffer.concat([ftyp, free64, rest])])), { type: "image/avif", width: 64, height: 40 });
+  const eofMeta = Buffer.from(rest.subarray(0, rest.readUInt32BE(0))); eofMeta.writeUInt32BE(0, 0);
+  assert.deepEqual(await inspect(new Blob([Buffer.concat([ftyp, eofMeta])])), { type: "image/avif", width: 64, height: 40 });
+  const meta = rest.subarray(0, rest.readUInt32BE(0)), meta64 = Buffer.concat([Buffer.alloc(16), meta.subarray(8)]); meta64.writeUInt32BE(1, 0); meta64.write("meta", 4, "latin1"); meta64.writeBigUInt64BE(BigInt(meta64.length), 8);
+  assert.deepEqual(await inspect(new Blob([Buffer.concat([ftyp, meta64, rest.subarray(meta.length)])])), { type: "image/avif", width: 64, height: 40 });
+  for (const lie of [0n, 8n, 15n, 10_000_000n, 2n ** 53n + 1n, 2n ** 64n - 1n]) { const box = Buffer.from(free64); box.writeBigUInt64BE(lie, 8); await assert.rejects(inspect(new Blob([Buffer.concat([ftyp, box, rest])])), says("bad_header"), `a box that says it's ${lie} bytes`); }
+  await assert.rejects(inspect(new Blob([Buffer.concat([ftyp, free64.subarray(0, 12)])])), says("bad_header"), "cut off inside the long size");
 });
 
 test("sniff copes with anything", () => { for (let n = 0; n < 40; n++) assert.equal(sniff(new Uint8Array(n)), null); });

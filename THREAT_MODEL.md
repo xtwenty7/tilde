@@ -2,7 +2,7 @@
 
 Who might attack Tilde, how, what stops them, and what's still open.
 
-Last reviewed 24 December 2026, against Worker version `049ceb70-af74-4243-9a34-d13c3145de8c`. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
+Last reviewed 24 December 2026, against Worker version `7f68c413-d014-4767-aced-962be824891b`. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
 
 ## 1. What there is, and where the boundaries are
 
@@ -52,7 +52,7 @@ We expect people who hand a visitor a hostile picture, people who poke the endpo
 
 | # | Threat | What stops it | How we know | What's left |
 | --- | --- | --- | --- | --- |
-| T1 | A hostile picture freezes the tab or attacks the browser's image decoder | `guard.js` checks size, real file type and dimensions before the decoder sees it, with a 20-second limit | `test/guard.test.mjs`, including 20,000 damaged files. Try it by hand with `tests/make_fixtures.py` | **Medium.** It reads headers, not whole files, so a decoder bug hidden in valid-looking data would get through. An up-to-date browser is the defence there |
+| T1 | A hostile picture freezes the tab or attacks the browser's image decoder | `guard.js` checks size, real file type and dimensions before the decoder sees it, with a 20-second limit | `test/guard.test.mjs`, including 20,000 damaged files. Try it by hand with `tests/make_fixtures.py` | **Medium.** It reads headers, not whole files. A file that lies about its size is caught only after the browser has decoded it (`dimension_mismatch`), and a decoder bug hidden in valid-looking data would get through. An up-to-date browser is the defence there |
 | T2 | A saved wallpaper gives away where a photo was taken | The download is a new file made from drawn pixels, so nothing hidden is copied | `test/browser.mjs` fills photos with marked details, saves them and searches every byte | **Low.** The download is named after the visitor's own file |
 | T3 | A file name or typed text runs as script | No `innerHTML`, a strict content policy, and Trusted Types | `test/browser.mjs`, "nasty names and words stay text" | **Low.** Older browsers lack Trusted Types. A browser extension can still change any page it's allowed to |
 | T4 | Another site frames the page to trick people into clicking | `frame-ancestors 'none'` and `X-Frame-Options: DENY` | `tests/abuse_checks.py`, section 1 | None known |
@@ -63,7 +63,7 @@ We expect people who hand a visitor a hostile picture, people who poke the endpo
 | # | Threat | What stops it | How we know | What's left |
 | --- | --- | --- | --- | --- |
 | T6 | A stranger writes into our log | The message has to match one exact shape, with a word from our own list. Anything else is refused and counted. Anything after a `?` gets a 404 and no log line | `tests/abuse_checks.py`, sections 3 and 4 | **Low.** This one was real: found and fixed on 23 December 2026. See [the write-up](evidence/2026-12-23-live-checks.md) |
-| T7 | The endpoint is flooded | 96-byte limit, 10 requests a minute per visitor, and 60 log lines a minute per kind of event | `tests/abuse_checks.py`, sections 4 and 6 | **Low.** Refused requests still use up the free daily allowance. A big flood could finish it, and then only the counting stops. Blocking an attacker before they reach us needs our own domain |
+| T7 | The endpoint is flooded | 96-byte limit, 10 requests a minute per visitor, and 60 log lines a minute per kind of event | `tests/abuse_checks.py`, sections 4 and 6 | **Low.** Refused requests still use up the free daily allowance. A big flood could finish it, and then only the counting stops. The 60 lines are shared by everyone at one Cloudflare location, so one noisy visitor can use up that minute's `rate_limited` lines. To see how big a flood really is, use Cloudflare's own count of 429 and 400 answers and not the log. Blocking an attacker before they reach us needs our own domain |
 | T8 | Another website uses its visitors' browsers to send us reports | The endpoint refuses any origin but our own | `tests/abuse_checks.py`, section 4 | **Low.** A script can claim any origin, so treat the counts as a hint and not as proof |
 
 ### Downloads and publishing

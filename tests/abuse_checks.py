@@ -83,13 +83,13 @@ def pause(seconds):
     time.sleep(seconds)
 
 
-def report(base, **over):
+def report(base, path=LOG_ENDPOINT, **over):
     """POST to the endpoint. A 429 here only means we've used up this minute, so wait and ask again."""
     args = {"method": "POST", "body": json.dumps(GOOD).encode(), "headers": {}}
     args.update(over)
     args["headers"] = {"Content-Type": "application/json", "Origin": base, **args["headers"]}
     for _ in range(3):
-        status, headers, body = request(base, LOG_ENDPOINT, **args)
+        status, headers, body = request(base, path, **args)
         if status != 429:
             return status, headers, body
         pause(61)
@@ -152,7 +152,7 @@ def main():
         check(f"POST {path}", s in (404, 405), str(s))
 
     for name, tail in (("words after a ?", f"?note={CANARY}"), ("a script after a ?", f"?%3Cscript%3E{CANARY}")):
-        s, _, _ = request(base, LOG_ENDPOINT + tail, "POST", json.dumps(GOOD).encode(), {"Content-Type": "application/json", "Origin": base})
+        s, _, _ = report(base, LOG_ENDPOINT + tail)
         check(f"POST {LOG_ENDPOINT} with {name}", s == 404, f"{s}" + ("" if s == 404 else ", so a stranger's words can reach the log. Deploy the latest Worker"))
 
     section("4. Bad reports are refused, with an empty answer")

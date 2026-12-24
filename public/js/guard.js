@@ -55,7 +55,8 @@ export function sniff(b) {
   if (b.length >= 12 && text(b, 4, 4) === "ftyp") {
     const size = Math.min(u32(b, 0), b.length), brands = [text(b, 8, 4)];
     for (let at = 16; at + 4 <= size; at += 4) brands.push(text(b, at, 4));
-    if (brands.some(x => x === "avif" || x === "avis")) return "image/avif";
+    if (brands.includes("avis")) return null;                          // an animation. Its frames carry a size of their own, which isn't the one we read
+    if (brands.includes("avif")) return "image/avif";
     if (brands.some(x => ["heic", "heix", "heim", "heis", "mif1"].includes(x))) return "image/heic";
   }
   return null;
@@ -110,8 +111,10 @@ const sizes = {
 async function isoSize(read, file) {
   let at = 0;
   for (let i = 0; i < 64 && at + 8 <= file.size; i++) {
-    const h = await read(at, 8), size = u32(h, 0), kind = text(h, 4, 4);
-    if (size < 8) refuse("bad_header");
+    const h = await read(at, 8), kind = text(h, 4, 4); let size = u32(h, 0), hdr = 8;
+    if (size === 0) size = file.size - at;                             // "until the end of the file"
+    else if (size === 1) { const long = await read(at + 8, 8); size = u32(long, 0) * 2 ** 32 + u32(long, 4); hdr = 16; }   // the real size follows, in 64 bits
+    if (size < hdr || at + size > file.size) refuse("bad_header");
     if (kind === "meta") {
       if (size > LIMITS.maxMetaBytes) refuse("bad_header");
       const b = await read(at, size); let best = null, seen = 0;
@@ -124,7 +127,7 @@ async function isoSize(read, file) {
           from += n;
         }
       };
-      walk(12, size, "meta");
+      walk(hdr + 4, size, "meta");
       return best ?? refuse("bad_header");
     }
     at += size;

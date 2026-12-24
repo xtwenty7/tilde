@@ -29,7 +29,7 @@ The danger with a hostile picture is to the person opening it: a frozen or crash
 | Check | Limit | Stops |
 | --- | --- | --- |
 | Size | 30 MiB, checked before reading | Running out of memory |
-| First bytes | JPEG, PNG, WebP, HEIC, AVIF only. The name and claimed type are ignored | SVG with scripts, HTML, renamed files, formats it has no need for |
+| First bytes | JPEG, PNG, WebP, HEIC and still AVIF only. The name and claimed type are ignored | SVG with scripts, HTML, renamed files, formats it has no need for |
 | Width and height, read from the file's own header | 16 to 12,000 a side, 50 megapixels in all | Decompression bombs: a 200-byte PNG can claim 2.5 billion pixels |
 | The parser itself | 400 small reads, 1 MiB of metadata, 4,096 boxes | Files built to keep the checker looping |
 | After decoding | No bigger than the header promised | Files that lie about their size |
@@ -57,7 +57,7 @@ HSTS can't be preloaded on a workers.dev address. Do that once there's a domain.
 | --- | --- |
 | At most 10 requests a minute from one visitor (an IPv6 home counts as one) | 429 |
 | POST | 405 |
-| Nothing after a `?` in the address | 404, not logged |
+| Nothing after a `?` in the address | 404, never logged, but it counts towards the 10 |
 | From this site's own pages | 403 |
 | JSON | 415 |
 | 96 bytes at most, counted while reading, whatever the header claims | 413 |
