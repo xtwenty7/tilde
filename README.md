@@ -54,6 +54,9 @@ Every save already goes through one function, `authorize` in `public/js/exports.
 public/          everything visitors can fetch
   _headers       security headers, applied by Cloudflare
   js/guard.js    checks a picture before the browser opens it
+  js/ring.js     the silver hand and its ring of tiles, in 3D. It also draws the wallpaper file
+  js/hero.js     runs the ring on the front page: pointer, keyboard, and the real buttons on top
+  models/        the hand (its licence is beside it)
   js/dust.js     the ones and zeros that pour out of an open icon
   js/crop.js     the crop frame, always the shape of the visitor's screen
   js/maker.js    "Feed it a photo"

@@ -37,7 +37,7 @@ const lit = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : quiet.a[(y / quie
 const glow = () => {
   haze.width = Math.ceil(W / 2); haze.height = Math.ceil(H / 2); const g = haze.getContext("2d"); g.scale(.5, .5); g.globalCompositeOperation = "lighter";
   const puff = (x, y, r, ink, a) => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${ink},${a})`); f.addColorStop(.45, `rgba(${ink},${a * .38})`); f.addColorStop(1, `rgba(${ink},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
-  if (beside) { puff(X, Y, 170, INK[0], .18); puff(X, Y, 96, INK[3], .06); }                 // on a phone the words sit in the middle, so it stays dark there
+  if (beside) { puff(X, Y, 180, INK[0], .13); puff(X, Y, 96, INK[3], .06); }                 // on a phone the words sit in the middle, so it stays dark there
   for (let arm = 0; arm < ARMS; arm++) for (let r = 46; r < reach * 1.5; r *= 1.09) { const [x, y] = at(r, arm * Math.PI + WIND * Math.log(r / 40)); puff(x, y, 34 + r * .26, INK[0], beside ? .06 : .02); if (beside && r > 80 && r < 230) puff(x, y, 46, INK[3], .022); }
   g.globalCompositeOperation = "destination-in";
   for (const f of [g.createLinearGradient(0, 0, W, 0), g.createLinearGradient(0, 0, 0, H)]) { f.addColorStop(0, "#0000"); f.addColorStop(.2, "#000"); f.addColorStop(.8, "#000"); f.addColorStop(1, "#0000"); g.fillStyle = f; g.fillRect(0, 0, W, H); }

@@ -16,6 +16,8 @@
 html{background:var(--bg);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p{margin:0}h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}a{color:inherit;text-underline-offset:.22em}ul,ol{list-style:none;margin:0;padding:0}
+/* everything is lower case, like the ~ itself */
+body{text-transform:lowercase}button,input,select,kbd,summary{text-transform:inherit}pre,.asis{text-transform:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 :focus-visible{outline:2px solid var(--silver);outline-offset:3px;border-radius:8px}::selection{background:#c9ced9;color:#000}
 svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -64,6 +66,15 @@ h2{font:300 clamp(24px,2.4vw,34px)/1.16 var(--display);letter-spacing:-.025em}h3
 .note{margin-top:12px;color:var(--soft);font-size:15px}.note:empty{display:none}.more .note{margin-top:10px;font-size:14px}
 /* one thing at a time: while a card is open, the rest steps back */
 .open:not(.making) .copy{opacity:.2}.open .copy:has(:hover,:focus-visible){opacity:.75}.open .pick:not([aria-expanded=true]){opacity:.5}
+/* the ring. ring.js draws the tiles, and these buttons ride on top of them, unseen */
+.orbit{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .9s;pointer-events:none}.lit .orbit{opacity:1}.stage:not(.ringed) .orbit,.making .orbit,.alone .orbit{display:none}.ringed .lens{transition:opacity .3s}.ringed:not(.open):not(.making) .lens{opacity:0}
+@media(min-width:641px){
+  .ringed .tiles li:nth-child(n){inset:0 auto auto 0;animation:none}.ringed:not(.lit) .tiles{visibility:hidden}.ringed .pick,.ringed .pick[aria-expanded=true]{width:100%;height:100%;border-radius:24%;transform:none;background:none;box-shadow:none}.ringed .pick svg{display:none}
+  .ringed .tiles li:nth-child(n) .more{inset:-12px auto auto -12px;width:calc(var(--in) + min(340px,42vw));padding:16px 20px 18px var(--in)}.ringed .tiles li:nth-child(n) .more>:not(.dust){transform:translateX(-14px)}
+  .ringed .tiles li.flip:nth-child(n) .more{inset:-12px -12px auto auto;padding:16px var(--in) 18px 22px}.ringed .tiles li.flip:nth-child(n) .more>:not(.dust){transform:translateX(14px)}
+  .ringed .tiles li.up:nth-child(n) .more{top:auto;bottom:-12px}.ringed .tiles li:nth-child(n) [aria-expanded=true]+.more>:not(.dust){transform:none}
+  .ringed .more::before{inset:-6px -4px -6px calc(var(--in) - 6px)}.ringed .flip .more::before{inset:-6px calc(var(--in) - 6px) -6px -4px}
+}
 /* the picture by itself */
 .stage.alone{padding:0;grid-template:100svh/minmax(0,1fr)}.full{overflow:hidden}.stage.alone>.art{grid-area:1/1;border-radius:0;box-shadow:none}.alone .menu,.alone .bar>:not(#alone){display:none!important}.stage.alone .bar{position:absolute;z-index:4;inset:14px var(--gut) auto auto;height:auto;margin:0;padding:0}.alone #alone{background:#0c0c0ee6;box-shadow:inset 0 0 0 1px var(--edge)}.alone .lens{inset:0;transform:none;width:100%;height:100%;-webkit-mask:none;mask:none}
 

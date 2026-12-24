@@ -38,3 +38,7 @@ const ICONS = {
   picture: [r(3.5, 4.5, 17, 15, 3), c(9, 10, 1.6), p("m4.5 17 4.8-4.2 3.2 2.8 3-3.4 4.5 4.6")],
 };
 export const icon = (name, size) => { const g = s("svg", { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true" }); for (const [tag, a] of ICONS[name]) g.append(s(tag, a)); return g; };
+/** The same icon as one shape for a canvas. */
+export const shape = name => {
+  const o = new Path2D(); for (const [tag, a] of ICONS[name]) if (tag === "path") o.addPath(new Path2D(a.d)); else if (tag === "circle") { o.moveTo(a.cx + a.r, a.cy); o.arc(a.cx, a.cy, a.r, 0, 7); } else o.roundRect(a.x, a.y, a.width, a.height, a.rx); return o;
+};
