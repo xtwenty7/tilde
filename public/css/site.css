@@ -67,7 +67,10 @@ h2{font:300 clamp(24px,2.4vw,34px)/1.16 var(--display);letter-spacing:-.025em}h3
 /* one thing at a time: while a card is open, the rest steps back */
 .open:not(.making) .copy{opacity:.2}.open .copy:has(:hover,:focus-visible){opacity:.75}.open .pick:not([aria-expanded=true]){opacity:.5}
 /* the ring. ring.js draws the tiles, and these buttons ride on top of them, unseen */
-.orbit{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .9s;pointer-events:none}.lit .orbit{opacity:1}.stage:not(.ringed) .orbit,.making .orbit,.alone .orbit{display:none}.ringed .lens{transition:opacity .3s}.ringed:not(.open):not(.making) .lens{opacity:0}
+.orbit{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .9s;pointer-events:none}.lit .orbit{opacity:1}.stage:not(.ringed) .orbit,.making .orbit:not(.fly),.alone .orbit{display:none}
+/* the snap: the digits stay on top while the next screen opens underneath */
+.orbit.fly{position:fixed;inset:0 auto auto 0;z-index:6;transition:none}.ready:not(.open){cursor:pointer}.snapping .copy{opacity:0;transition-duration:.16s}.snapping .tiles{pointer-events:none}
+.ringed .lens{transition:opacity .3s}.ringed:not(.open):not(.making) .lens{opacity:0}
 @media(min-width:641px){
   .ringed .tiles li:nth-child(n){inset:0 auto auto 0;animation:none}.ringed:not(.lit) .tiles{visibility:hidden}.ringed .pick,.ringed .pick[aria-expanded=true]{width:100%;height:100%;border-radius:24%;transform:none;background:none;box-shadow:none}.ringed .pick svg{display:none}
   .ringed .tiles li:nth-child(n) .more{inset:-12px auto auto -12px;width:calc(var(--in) + min(340px,42vw));padding:16px 20px 18px var(--in)}.ringed .tiles li:nth-child(n) .more>:not(.dust){transform:translateX(-14px)}
@@ -85,7 +88,7 @@ h2{font:300 clamp(24px,2.4vw,34px)/1.16 var(--display);letter-spacing:-.025em}h3
 .get:active{background:linear-gradient(180deg,#c9cfda,#e9ecf2 50%,#b4bbc9)}.get span{font-weight:480;color:#3f434e}
 .get.two{background:none;box-shadow:inset 0 0 0 1px var(--edge);color:var(--ink);font-weight:550;padding:0 20px}.get.two:hover{background:#ffffff12}.get.two::after{display:none}
 
-/* ---- feed it a photo ---- */
+/* ---- snap your own ---- */
 .stage.making{gap:var(--gap);grid-template:var(--bar) minmax(clamp(560px,100svh - var(--bar) - 2*var(--gap),1040px),auto)/392px minmax(0,1fr);grid-template-areas:"bar bar" "side window"}.making .bar{grid-area:bar}.making .menu{grid-area:side}.making .art{grid-area:window}
 .making .menu{padding:20px 22px;border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
 .making .art{display:flex;flex-direction:column;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}

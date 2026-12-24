@@ -1,22 +1,25 @@
 /**
  * Runs the ring on the front page. The tiles are drawn by ring.js, and a real button rides on top of each one,
  * so pointing, tapping and the keyboard all work the way they do anywhere else.
+ * It also snaps the fingers: the digits fly out, land as the outline of the next screen's window, and that screen is there.
  */
 import { $ } from "./dom.js";
 import { Ring, pose, N } from "./ring.js";
+import { hold, lines, snapping } from "./fingers.js";
 
 const FRAME = 1000 / 30, LAP = 46, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
 
 export function Hero({ names, items, moving, failed }) {
   const canvas = $("orbit"), stage = $("stage"), menu = $("picks"), copy = menu.querySelector(".copy"), pulls = new Array(N).fill(0);
-  let ring, W = 0, H = 0, turn = .35, speed = 1, clock = 0, last = 0, going = 0, open = -1, show = 1, goal, hidden = true, mouse, at = [.5, .4], lean = [.5, .4], swing = 0, lamp = [0, 0], still, dead = false, fine = 1, slow = 0;
+  let ring, W = 0, H = 0, turn = .35, speed = 1, clock = 0, last = 0, going = 0, open = -1, show = 1, goal, hidden = true, mouse, at = [.5, .4], lean = [.5, .4], swing = 0, lamp = [0, 0], still, dead = false, fine = 1, slow = 0, press = 0, cell = [7, 10], over = false, eager = false, fly;
   const phone = () => innerWidth <= 640, busy = () => pulls.some((p, i) => p !== +(i === open)) || show !== +(open < 0) || goal !== undefined;
 
   /* the picture gets the room above the words. Measure the ring at every angle, then fit fingertip to lowest tile into that room */
   let fitted; const room = () => {
+    if (fly) return fly.room;
     const A = phone() ? 1 : clamp(copy.offsetTop / H, .3, 1), a = W / H, key = `${W} ${H} ${A}`; if (fitted?.key === key) return fitted; const radius = clamp(.90 * a / A, 1.42, 1.85); let low = -1, side = 0;
     for (let k = 0; k < 12; k++) for (const t of pose({ aspect: a, turn: k * Math.PI / 48, radius }).tiles) { low = Math.min(low, 1 - 2 * t.y - t.h); side = Math.max(side, Math.abs(2 * t.x - 1) + t.w); }
-    const TIP = .84, gap = phone() ? .02 : .055, zoom = Math.min(2 * A * (1 - gap * 1.7) / (TIP - low), .97 / side); return fitted = { key, radius, zoom, shift: [0, 1 - A - (TIP + low) / 2 * zoom + A * gap * .7], fall: phone() ? [.16, 0] : [1 - A * .72, 1 - A * .97] };
+    const TIP = .80, gap = phone() ? .02 : .055, zoom = Math.min(2 * A * (1 - gap * 1.7) / (TIP - low), .97 / side); return fitted = { key, radius, zoom, shift: [0, 1 - A - (TIP + low) / 2 * zoom + A * gap * .7], fall: phone() ? [.16, 0] : [1 - A * .72, 1 - A * .97] };
   };
   const at_ = (p, extra) => { const r = room(); return pose({ aspect: W / H, turn, sway: .07 * Math.sin(swing * .3) + (lean[0] - .5) * .22, nod: .03 * Math.sin(swing * .23) + (lean[1] - .5) * .08, zoom: r.zoom, radius: r.radius, shift: r.shift, pulls: p, ...extra }); };
 
@@ -29,17 +32,40 @@ export function Hero({ names, items, moving, failed }) {
     });
   };
   const paint = () => {
-    const p = at_(pulls.map(soft)), r = room(); ring.draw(p, { time: clock, lamp, show: soft(show), stars: .8, fall: r.fall }); seat(p); return p;
+    const p = at_(pulls.map(soft)), r = room(); ring.draw(p, { time: clock, lamp, show: soft(show), stars: .8, fall: r.fall, hand: { press, life: clock * .7 } }); seat(p); return p;
   };
+  /* is this spot of the window on the hand? */
+  const on = (x, y) => {
+    if (!ring || dead || hidden || fly || open >= 0 || !W) return false; const p = at_(pulls), box = canvas.getBoundingClientRect(), px = x - box.left, py = y - box.top; if (px < 0 || py < 0 || px > W || py > H * (1 - room().fall[1])) return false;
+    return lines(hold({ press })).some(([a, b, thick]) => { const [ax, ay] = p.onScreen(a), [bx, by] = p.onScreen(b), u = (bx - ax) * W, v = (by - ay) * H, qx = px - ax * W, qy = py - ay * H, t = clamp((qx * u + qy * v) / (u * u + v * v || 1), 0, 1); return Math.hypot(qx - u * t, qy - v * t) < thick * p.unit * H; });
+  };
+  /* the snap, frame by frame. It goes by the clock, so a slow computer drops frames and still arrives on time */
+  const soar = dt => {
+    fly.t += dt / 1000; const s = snapping(fly.t), gone = fly.t - .20; if (gone >= 0 && !fly.into) arrive(); if (gone > 1.0) return finish(); clock += dt / 1000;
+    const out = clamp(gone / .5, 0, 1), away = 1 - (1 - out) ** 3, p = at_(pulls, { radius: fly.room.radius * (1 + .55 * away), turn: turn + .5 * away }); for (const t of p.tiles) t.heat = s.flash;
+    ring.draw(p, { time: clock, lamp, show: 1 - soft(gone / .42), stars: .8, fall: fly.room.fall, tiles: (1 - out) ** 2, hand: { press: Math.max(press, s.press), snap: s.snap, life: clock * .7 }, flash: s.flash * .9, burst: fly.into && { on: 1 - soft((gone - .66) / .32), wave: 1 - (1 - s.wave) ** 2.2, into: fly.into, corner: fly.corner } });
+  };
+  /* the fingers have let go. Open the next screen underneath, see where its window is, and stretch the canvas over everything without moving the hand */
+  const arrive = () => {
+    const from = canvas.getBoundingClientRect(), k = canvas.width / from.width, { zoom, shift, fall, radius } = fly.room; fly.into = [0, 0, 1, 1]; canvas.classList.add("fly"); fly.land(); if (!fly) return;
+    const to = canvas.parentNode.getBoundingClientRect(), w = document.documentElement.clientWidth, h = innerHeight, below = h - from.bottom; canvas.style.setProperty("width", w + "px"); canvas.style.setProperty("height", h + "px"); ring.size(Math.round(w * k), Math.round(h * k), ...cell);
+    fly.room = { radius, zoom: zoom * from.height / h, shift: [(shift[0] * from.width + 2 * (from.left + from.width / 2) - w) / w, (shift[1] * from.height + h - 2 * (from.top + from.height / 2)) / h], fall: fall.map(v => (v * from.height + below) / h) }; W = w; H = h;
+    fly.into = [(to.left + to.width / 2) * k, (to.top + to.height / 2) * k, to.width / 2 * k - 2, to.height / 2 * k - 2]; fly.corner = 18 * k;
+  };
+  const finish = () => { if (!fly) return; const { away } = fly; fly = undefined; press = 0; show = 1; canvas.classList.remove("fly"); canvas.removeAttribute("style"); stage.classList.remove("snapping"); hidden = away; if (!away) this.fit(); };
   const step = now => {
     going = 0; if (hidden || dead || !W) return; const dt = now - last; if (dt < FRAME - 2) return void (going = requestAnimationFrame(step)); last = now; const s = Math.min(.1, dt / 1000), live = moving();
-    if (!live) { pulls.forEach((_, i) => { pulls[i] = +(i === open); }); show = +(open < 0); if (goal !== undefined) { turn = goal; goal = undefined; } paint(); return; }
+    if (fly) { if (live) soar(dt); else { if (!fly.into) arrive(); finish(); } if (fly) going = requestAnimationFrame(step); return; }
+    if (!live) { pulls.forEach((_, i) => { pulls[i] = +(i === open); }); show = +(open < 0); if (goal !== undefined) { turn = goal; goal = undefined; } press = 0; paint(); return; }
     /* a computer that can't keep up gets a softer picture, not a slower one */
     if (dt > 85) { if (++slow > 9 && fine > .45) { fine *= .7; slow = 0; this.fit(); } } else slow = Math.max(0, slow - 1);
     clock += s; pulls.forEach((v, i) => { pulls[i] = i === open ? Math.min(1, v + s / .30) : Math.max(0, v - s / .24); }); show = open < 0 ? Math.min(1, show + s / .5) : Math.max(0, show - s / .32);
     /* the closer the pointer is to a tile, the slower the ring. It has stopped before you get there */
     let near = 1e9; if (mouse) for (const li of items) { const r = li.getBoundingClientRect(); near = Math.min(near, Math.hypot(Math.max(r.left - mouse[0], 0, mouse[0] - r.right), Math.max(r.top - mouse[1], 0, mouse[1] - r.bottom))); }
-    const wish = open >= 0 || goal !== undefined || menu.querySelector(".pick:focus-visible") ? 0 : soft((near - 14) / 130); speed += (wish - speed) * (1 - Math.exp(-s * (wish < speed ? 14 : 2.2)));
+    over = !!mouse && near > 4 && on(...mouse); stage.classList.toggle("ready", over);
+    /* over the hand, or its button, the fingers tighten and the ring holds its breath. Now and then they tighten by themselves */
+    const idle = open < 0 ? .45 * soft(1 - Math.abs(clock % 9 - 7) / .7) : 0; press += ((over || eager ? .85 : idle) - press) * (1 - Math.exp(-s * 9));
+    const wish = over || open >= 0 || goal !== undefined || menu.querySelector(".pick:focus-visible") ? 0 : soft((near - 14) / 130); speed += (wish - speed) * (1 - Math.exp(-s * (wish < speed ? 14 : 2.2)));
     if (speed < .004 && wish === 0) speed = 0; if (goal !== undefined) { const d = goal - turn; if (Math.abs(d) < .002) { turn = goal; goal = undefined; } else turn += d * (1 - Math.exp(-s * 7)); } else turn += s * speed * 2 * Math.PI / LAP;
     /* the hand sways and leans towards the pointer, but only while the ring turns. An open card never moves under your hand */
     swing += s * speed; const e = (1 - Math.exp(-s * 2.5)) * speed; lean = lean.map((v, i) => v + (at[i] - v) * e);
@@ -51,18 +77,22 @@ export function Hero({ names, items, moving, failed }) {
   const bring = (i, now) => { const want = at_(pulls).front - i / N * 2 * Math.PI - .42; goal = want + 2 * Math.PI * Math.round((turn - want) / (2 * Math.PI)); if (now) { turn = goal; goal = undefined; } };
 
   this.fit = () => {
-    if (!ring || hidden || dead) return; const box = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1) * fine, small = box.width < 700; if (!box.width) return; W = box.width; H = box.height;
-    ring.size(Math.round(W * d), Math.round(H * d), Math.max(3, (small ? 5 : 5.5) * d), Math.max(5, (small ? 7.5 : 8) * d)); still = undefined; tick(); if (!moving()) paint();
+    if (!ring || hidden || dead || fly) return; const box = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1) * fine, small = box.width < 700; if (!box.width) return; W = box.width; H = box.height;
+    cell = [Math.max(3, (small ? 5 : 5.5) * d), Math.max(5, (small ? 7.5 : 8) * d)]; ring.size(Math.round(W * d), Math.round(H * d), ...cell); still = undefined; tick(); if (!moving()) paint();
   };
   /** Which tile is open: its number, or -1. */
   this.open = (i, { bring: b = false } = {}) => {
     if (!ring) { open = i; return; } open = i; if (i >= 0) { if (b) bring(i, pulls.every(p => !p) && clock < .2); const t = at_(pulls.map((_, k) => +(k === i)), b && goal !== undefined ? { turn: goal } : {}).tiles[i]; items[i].classList.toggle("flip", t.x > .5); items[i].classList.toggle("up", t.y > .46); }
     if (W) seat(at_(pulls.map(soft))); tick();
   };
-  this.hide = v => { hidden = v; if (!v) this.fit(); };
+  this.hide = v => { if (fly) { fly.away = v; if (v) return; finish(); } hidden = v; if (!v) this.fit(); };
+  /** Snap the fingers, then call land(), which should open the next screen. False if there's nothing to snap, so the caller can just go. */
+  this.snap = land => { if (fly) return true; if (!ring || dead || hidden || open >= 0 || !W || !moving()) return false; fly = { t: 0, land, room: room(), away: false }; stage.classList.remove("ready"); stage.classList.add("snapping"); tick(); return true; };
+  this.on = on;
+  for (const [type, v] of [["pointerenter", true], ["pointerleave", false], ["focus", true], ["blur", false]]) $("own").addEventListener(type, () => { eager = v; tick(); });
   this.tick = tick; this.busy = busy;
   stage.addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; mouse = [e.clientX, e.clientY]; const r = canvas.getBoundingClientRect(); if (r.width) at = [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; });
-  stage.addEventListener("pointerleave", () => { mouse = undefined; at = [.5, .4]; });
+  stage.addEventListener("pointerleave", () => { mouse = undefined; over = false; stage.classList.remove("ready"); at = [.5, .4]; });
   items.forEach((li, i) => li.firstChild.addEventListener("focus", e => { if (e.target.matches(":focus-visible") && open < 0 && !phone()) { bring(i); tick(); } }));
 
   this.start = async () => {

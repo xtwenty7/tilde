@@ -57,6 +57,16 @@ const hero = new Hero({ names: SCENES.map(s => s.slug), items: [...list.children
 
 const maker = new Maker({ go: f => { route(f === "make" ? "#make" : ""); return show(f); }, open: () => now === "make", moving });
 
+/* snap: the fingers let go and the next screen opens. Without the hand, or with everything held still, it opens straight away */
+const arrive = () => {
+  try { history.pushState(null, "", "#make"); } catch { } show("make"); scrollTo(0, 0);
+  for (const [id, frames, delay] of [["maker", { opacity: [0, 1] }, 460], ["drop", { opacity: [0, 1] }, 560], ["view", { opacity: [0, 1] }, 560], ["room", { opacity: [0, 1] }, 560]]) $(id).animate(frames, { duration: 380, delay, easing: "ease-out", fill: "backwards" });
+  lens.parentNode.animate({ borderColor: ["#0000", "#0000", "#ffffff5c"], offset: [0, .7, 1] }, { duration: 1000 });
+};
+const snap = () => { if (!hero.snap(arrive)) location.hash = "make"; };
+$("own").onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); snap(); };
+stage.addEventListener("click", e => { if (now === HOME.slug && !e.target.closest("a, button, .more, .copy *, .bar") && hero.on(e.clientX, e.clientY)) snap(); });
+
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 async function show(f) {
   const mine = f === "make"; if (f !== now) clearTimeout(soon); stage.classList.toggle("making", mine); picks.hidden = lens.hidden = mine; hero.hide(mine || stage.classList.contains("alone")); maker.reveal(mine); if (mine) alone(false);
@@ -64,9 +74,9 @@ async function show(f) {
   const s = find(f) ?? HOME, first = !now; f = now = s.slug; if (s === HOME) held = false;
   stage.classList.toggle("open", s !== HOME); for (const b of list.querySelectorAll(".pick")) b.setAttribute("aria-expanded", b.dataset.f === f);
   hero.open(SCENES.indexOf(s), { bring: first }); dust.open(list.querySelector("[aria-expanded=true]+.more")); if (ringed && s === HOME) return film.pause();
-  film.removeAttribute("src"); film.poster = `previews/${f}.webp`; film.load(); frame(); film.setAttribute("aria-label", s.alt); if (!first && !calm.matches) film.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
-  if (paused) return; if (!got[f] && !held && s !== HOME) { await new Promise(r => setTimeout(r, 420)); if (now !== f) return; }        // a glance costs nothing: the clip is only fetched for someone who stays
-  const u = await clip(f); if (now === f) { film.src = u; play(); }
+  film.removeAttribute("src"); const reel = s.clip ?? f; film.poster = `previews/${reel}.webp`; film.load(); frame(); film.setAttribute("aria-label", s.alt); if (!first && !calm.matches) film.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+  if (paused) return; if (!got[reel] && !held && s !== HOME) { await new Promise(r => setTimeout(r, 420)); if (now !== f) return; }        // a glance costs nothing: the clip is only fetched for someone who stays
+  const u = await clip(reel); if (now === f) { film.src = u; play(); }
 }
 const route = hash => { try { history.replaceState(null, "", hash || location.pathname); } catch { } };
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pose, N } from "../public/js/ring.js";
 import { SCENES } from "../public/js/scenes.js";
+import { hold, lines, snapping, BONES } from "../public/js/fingers.js";
 
 const LAP = 2 * Math.PI, dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 
@@ -18,5 +19,16 @@ test("the front tile is where the page thinks it is", () => {
   const p = pose({ aspect: 1.9, turn: 0 }); for (let i = 0; i < N; i++) { const q = pose({ aspect: 1.9, turn: p.front - i / N * LAP }).tiles; assert.equal(q.indexOf(q.reduce((a, b) => b.far < a.far ? b : a)), i); }
 });
 test("the hand model is whole", async () => {
-  const b = await readFile(new URL("../public/models/hand.bin", import.meta.url)), v = b.readUInt32LE(0), n = b.readUInt32LE(4); assert.equal(b.length, 8 + v * 14 + n * 2); assert.equal(n % 3, 0); for (let i = 0; i < n; i++) assert.ok(b.readUInt16LE(8 + v * 14 + i * 2) < v);
+  const b = await readFile(new URL("../public/models/hand.bin", import.meta.url)), v = b.readUInt32LE(0), n = b.readUInt32LE(4); assert.equal(b.length, 8 + v * 24 + n * 2); assert.equal(n % 3, 0); for (let i = 0; i < n; i++) assert.ok(b.readUInt16LE(8 + v * 24 + i * 2) < v);
+  for (let i = 0; i < v; i++) { const at = 8 + i * 24; for (let k = 0; k < 4; k++) assert.ok(b[at + 16 + k] < BONES); assert.equal(b[at + 20] + b[at + 21] + b[at + 22] + b[at + 23], 255, "the four bones share each corner out completely"); }
+});
+test("bones turn but never stretch, in every pose", () => {
+  for (const pose of [{}, { press: 1 }, { press: 1, snap: .4 }, { press: 1, snap: 1.1 }, { life: 2 }]) { const m = hold(pose); assert.equal(m.length, BONES * 16); for (let i = 0; i < BONES; i++) { const col = k => [...m.slice(i * 16 + k * 4, i * 16 + k * 4 + 3)]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) assert.ok(Math.abs(dot(col(a), col(b)) - +(a === b)) < 1e-5); } }
+});
+test("ready, the middle finger is out by the thumb. Snapped, it's down in the palm, and the wallpaper's hand loops", () => {
+  const tips = o => lines(hold(o)).slice(-5).map(l => l[1]), gap = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), [thumb, , middle] = tips({}), [thumb2, , middle2] = tips({ press: 1, snap: 1 });
+  assert.ok(gap(thumb, middle) < .30, `thumb and finger touch (${gap(thumb, middle)})`); assert.ok(gap(thumb2, middle2) > .45, `and part (${gap(thumb2, middle2)})`); const a = hold({ life: .8 }), b = hold({ life: .8 + LAP }); a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-5));
+});
+test("a snap squeezes, lets go in a blink, and always arrives", () => {
+  assert.deepEqual([snapping(0).press, snapping(0).snap, snapping(0).wave, snapping(0).flash], [0, 0, 0, 0]); assert.equal(snapping(.17).snap, 0); assert.ok(snapping(.17).press === 1); assert.ok(snapping(.23).snap >= .99, "the finger lands within a sixteenth of a second"); assert.equal(snapping(.9).wave, 1); assert.ok(Math.abs(snapping(3).snap - 1) < 1e-3); for (let t = 0, w = 0; t < 2; t += .01) { const s = snapping(t); assert.ok(s.wave >= w && s.snap < 1.2); w = s.wave; }
 });

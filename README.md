@@ -3,7 +3,7 @@
 Free live wallpapers for Mac, drawn entirely in letters, and a maker that turns your own picture into one. Live at https://tilde-wallpapers.tilde-live.workers.dev/
 
 - **Eight scenes**, 3456 × 2234 MP4, all free.
-- **Feed it a photo** turns a visitor's own picture into a wallpaper, in the browser. Pictures are never uploaded.
+- **Snap your own** turns a visitor's own picture into a wallpaper, in the browser. Pictures are never uploaded.
 - **Not on a Mac?** You can save any scene, or your own picture, as a still.
 
 It's also a security exercise: a small real site, hardened on purpose, so it can be tested and written about. [ARCHITECTURE.md](ARCHITECTURE.md) has the trust boundary, the threats and what's deliberately left open. [SECURITY.md](SECURITY.md) says how to report a problem.
@@ -42,7 +42,7 @@ If Wrangler says the Worker was last changed in the dashboard, that's the old dr
 | See what's being blocked | Cloudflare dashboard, Workers, tilde-wallpapers, Observability. Or `npx wrangler tail` |
 | Charge for an export later | Change `access` in `public/js/exports.js`, and read the next section first |
 
-## About charging for "Feed it a photo"
+## About charging for "Snap your own"
 
 Every save already goes through one function, `authorize` in `public/js/exports.js`, so locking an export is a one-word change and the page already handles "no".
 
@@ -55,11 +55,12 @@ public/          everything visitors can fetch
   _headers       security headers, applied by Cloudflare
   js/guard.js    checks a picture before the browser opens it
   js/ring.js     the silver hand and its ring of tiles, in 3D. It also draws the wallpaper file
+  js/fingers.js  the hand's 21 bones, its poses, and the snap
   js/hero.js     runs the ring on the front page: pointer, keyboard, and the real buttons on top
   models/        the hand (its licence is beside it)
   js/dust.js     the ones and zeros that pour out of an open icon
   js/crop.js     the crop frame, always the shape of the visitor's screen
-  js/maker.js    "Feed it a photo"
+  js/maker.js    "Snap your own"
   js/exports.js  the one gate for exports
   js/report.js   sends one word when something fails
   js/bits.js     built from engine/
@@ -72,4 +73,4 @@ tests/           abuse_checks.py, which runs against the live site
 
 ## Licences
 
-No licence has been chosen for Tilde's own code and scenes yet, so all rights are reserved. mp4-muxer is MIT (`engine/mp4-muxer.LICENSE`). Geist and JetBrains Mono are under the SIL Open Font License (`public/fonts/LICENSES.txt`). The opening scene is made from a photo by David Werbrouck on Unsplash.
+No licence has been chosen for Tilde's own code and scenes yet, so all rights are reserved. mp4-muxer is MIT (`engine/mp4-muxer.LICENSE`). Geist and JetBrains Mono are under the SIL Open Font License (`public/fonts/LICENSES.txt`). Walk Home is made from a photo by David Werbrouck on Unsplash. The hand is made from the MakeHuman base mesh, which is CC0 (`public/models/LICENSE.txt`).

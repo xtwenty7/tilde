@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://tilde-wallpapers.tilde-live.workers.dev/previews/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="a polished silver hand drawn in ones and zeros, with eight glass tiles circling it">
+<meta property="og:image:alt" content="a silver hand drawn in ones and zeros, about to snap its fingers, with eight glass tiles circling it">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -27,8 +27,8 @@
 <main>
 <section class="stage" id="stage">
   <nav class="bar" aria-label="Main"><a class="logo" href="./" aria-label="Tilde, back to the start"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#f3f4f7"/><path d="M7.8 18.6c1.7-5 5.1-5.6 8.2-2.6s6.5 2.4 8.2-2.6" stroke="#101014" stroke-width="3.6"/></svg>Tilde</a><button id="motion" type="button" title="Stop or start everything that moves"></button><button id="alone" type="button" hidden></button></nav>
-  <div class="art"><div class="lens" id="lens"><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/walk.webp" aria-label="Someone walks past a row of tall lit windows at night, drawn in moving ones and zeros"></video></div>
-    <canvas class="orbit" id="orbit" role="img" aria-label="A polished silver hand drawn in ones and zeros, with eight glass tiles circling it, one for each wallpaper"></canvas>
+  <div class="art"><div class="lens" id="lens"><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/walk-home.webp" aria-label="Someone walks past a row of tall lit windows at night, drawn in moving ones and zeros"></video></div>
+    <canvas class="orbit" id="orbit" role="img" aria-label="A silver hand drawn in ones and zeros, about to snap its fingers. Eight glass tiles circle it, one for each wallpaper"></canvas>
     <div class="wbar" id="wbar" hidden><b id="wname"></b><span id="hint"></span><button class="reframe" id="reframe" type="button"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5V17h14.5M2.5 7H17v14.5"/></svg>Reframe</button><button class="remove" id="remove" type="button" aria-label="Remove this picture" title="Remove this picture"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="view" id="view" hidden><canvas id="cv" role="img" aria-label="Your picture, drawn in moving ones and zeros"></canvas></div>
     <div class="room" id="room" hidden><div class="board" id="board"><canvas id="shot" aria-hidden="true"></canvas><div class="frame" id="frame" tabindex="0" role="group" aria-label="Crop frame, the shape of your screen. Arrow keys move it, plus and minus change its size, Enter accepts it."><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div></div>
@@ -37,13 +37,13 @@
     <div class="copy"><h1>Typed <span>after dark</span></h1>
       <p class="onmac">Eight free live wallpapers for your Mac. <span class="point">Point at an icon.</span></p>
       <p class="nomac">Eight night scenes that move on a Mac. On this <span data-device>device</span>, pick one to keep it as a still.</p>
-      <a class="get" id="own" href="#make">Feed it a photo</a></div>
+      <a class="get" id="own" href="#make">Snap your own</a></div>
     <ul class="tiles" id="list"></ul>
     <noscript><p>This page needs JavaScript to show the scenes. Without it, these links still download them:
-      <a href="wallpapers/evergreen.mp4" download>Evergreen</a>, <a href="wallpapers/night-train.mp4" download>Night Train</a>, <a href="wallpapers/one-window.mp4" download>One Window</a>, <a href="wallpapers/drift.mp4" download>Drift</a>, <a href="wallpapers/lantern-boat.mp4" download>Lantern Boat</a>, <a href="wallpapers/quicksilver.mp4" download>Quicksilver</a>, <a href="wallpapers/every-sea.mp4" download>Every Sea</a>, <a href="wallpapers/dead-stare.mp4" download>Dead Stare</a>.</p></noscript>
+      <a href="wallpapers/walk-home.mp4" download>Walk Home</a>, <a href="wallpapers/night-train.mp4" download>Night Train</a>, <a href="wallpapers/one-window.mp4" download>One Window</a>, <a href="wallpapers/drift.mp4" download>Drift</a>, <a href="wallpapers/lantern-boat.mp4" download>Lantern Boat</a>, <a href="wallpapers/quicksilver.mp4" download>Quicksilver</a>, <a href="wallpapers/every-sea.mp4" download>Every Sea</a>, <a href="wallpapers/dead-stare.mp4" download>Dead Stare</a>.</p></noscript>
   </div>
   <div class="menu" id="maker" hidden>
-    <div class="lead"><h2 id="mtitle">Feed it a photo</h2><button class="back" id="back" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>Back to the wall</button><p id="tell"></p></div>
+    <div class="lead"><h2 id="mtitle">Snap your own</h2><button class="back" id="back" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>Back to the wall</button><p id="tell"></p></div>
     <div class="framing" id="framing" hidden>
       <p>The frame is the shape of your screen. Drag it over what matters, and pull a corner to get closer.</p>
       <label class="knob">Closer<input type="range" id="closer" min="0" max="100" value="0"><output></output></label>
@@ -151,7 +151,7 @@
     <p>These come from the same site as the files, so they catch a broken or altered download, not a break-in here. The full list, stills included, is in <a href="SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
     <ul class="list" id="prints"></ul></div></details>
 
-  <footer class="small"><p>Free for your own Mac. Please don't resell them or post them as yours. What you make from your own picture is yours.</p><p>Your pictures stay on your device. If one can't be opened, the page counts the reason as a single word, such as file_too_large, and never the picture, its name or anything you type.</p><p>Original scenes, drawn by code and made with Claude. Opening photo by David Werbrouck on Unsplash.</p></footer>
+  <footer class="small"><p>Free for your own Mac. Please don't resell them or post them as yours. What you make from your own picture is yours.</p><p>Your pictures stay on your device. If one can't be opened, the page counts the reason as a single word, such as file_too_large, and never the picture, its name or anything you type.</p><p>Original scenes, drawn by code and made with Claude. Walk Home is made from a photo by David Werbrouck on Unsplash.</p></footer>
 </section>
 </body>
 </html>

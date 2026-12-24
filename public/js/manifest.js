@@ -8,10 +8,6 @@ export const FILES = Object.freeze({
   "bytes": 11535259,
   "sha256": "66d573ae834d7bc7e1126de9d8decfeeec30f4dc3b43d5eb4b3cec9bf06eec3f"
  },
- "wallpapers/evergreen.mp4": {
-  "bytes": 23965936,
-  "sha256": "f5422fcfb29142e20faab9392cfc5c6201c3e3ddcb1c401f5db1f4717f52f28f"
- },
  "wallpapers/every-sea.mp4": {
   "bytes": 24474926,
   "sha256": "8a9f034fab49c7734c604ee037d87a42292161a3baefb6a0a82c6429b518455c"
@@ -32,6 +28,10 @@ export const FILES = Object.freeze({
   "bytes": 16027466,
   "sha256": "7ee2147a70563e086e508c9a7b7eead5b38bf5359a78b6295b7ef8c2ca0e25ce"
  },
+ "wallpapers/walk-home.mp4": {
+  "bytes": 24337631,
+  "sha256": "c39d189d8c5dc9a3f07d6ce27add5da2c1b471ee7f2680b678f207a1fb063910"
+ },
  "stills/dead-stare-tall.jpg": {
   "bytes": 843692,
   "sha256": "e9d67273d93fb1da03745dc5751253164da48779ce208e54e11d0f7eab3b6da3"
@@ -47,14 +47,6 @@ export const FILES = Object.freeze({
  "stills/drift-wide.jpg": {
   "bytes": 672067,
   "sha256": "4405a4e93cb57d2305d4ea7a45d836649c4c7d64ac01955746cf5ebdd16c15a7"
- },
- "stills/evergreen-tall.jpg": {
-  "bytes": 410705,
-  "sha256": "cf315284074563ebca2db7fb694173eae4abbdf0c3e4839e14263ea8a6d87b6e"
- },
- "stills/evergreen-wide.jpg": {
-  "bytes": 581411,
-  "sha256": "b16d1f39255b9deb4d1ec4a8caec22ea4962ac72153ea2020323dfedc273b89b"
  },
  "stills/every-sea-tall.jpg": {
   "bytes": 510389,
@@ -95,5 +87,13 @@ export const FILES = Object.freeze({
  "stills/quicksilver-wide.jpg": {
   "bytes": 811715,
   "sha256": "1463cc861de1c5f3253892640ac009150187b971daddf78a7d88f315e435199a"
+ },
+ "stills/walk-home-tall.jpg": {
+  "bytes": 574821,
+  "sha256": "b22b8f7bc726852c9643ade200ec33c7114e95ee571119ee3ab1989f288134b4"
+ },
+ "stills/walk-home-wide.jpg": {
+  "bytes": 819863,
+  "sha256": "1155be7fdea7e0fb1e4e4b3d1c8927529c91ed2b45ab380a11a957f81f282c43"
  }
 });

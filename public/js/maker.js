@@ -1,4 +1,4 @@
-/** "Feed it a photo": make your own wallpaper. Everything happens on this page: the picture is never sent anywhere. */
+/** "Snap your own": make your own wallpaper. Everything happens on this page: the picture is never sent anywhere. */
 import { $, el, fill, icon } from "./dom.js";
 import { isMac } from "./env.js";
 import { inspect, decode, safeName, safeNote, Rejected, REASONS } from "./guard.js";
@@ -39,7 +39,7 @@ export function Maker({ go, open, moving }) {
 
   const out = () => isMac ? knobs.elements.export.value : "still";
   const face = async () => {
-    stage.classList.toggle("empty", !photo); stage.classList.toggle("aiming", aim); wbar.hidden = !photo; drop.hidden = !!photo; room.hidden = framing.hidden = !aim; knobs.hidden = view.hidden = !pic || aim; remove.hidden = !!halt; reframe.hidden = !pic || aim || !!halt; keep.hidden = !pic; hint.textContent = aim ? "Drag the frame" : ""; tell.textContent = isMac ? FIRST : FIRST_STILL; wname.textContent = name; title.textContent = aim ? "Frame it" : photo ? "Make it yours" : "Feed it a photo";
+    stage.classList.toggle("empty", !photo); stage.classList.toggle("aiming", aim); wbar.hidden = !photo; drop.hidden = !!photo; room.hidden = framing.hidden = !aim; knobs.hidden = view.hidden = !pic || aim; remove.hidden = !!halt; reframe.hidden = !pic || aim || !!halt; keep.hidden = !pic; hint.textContent = aim ? "Drag the frame" : ""; tell.textContent = isMac ? FIRST : FIRST_STILL; wname.textContent = name; title.textContent = aim ? "Frame it" : photo ? "Make it yours" : "Snap your own";
     if (photo) panel.append(note); else drop.append(note);              // the message goes wherever the visitor is looking
     if (halt) return; const pass = await authorize(out(), size), dims = pass.ok ? `${pass.width} × ${pass.height}` : ""; if (halt) return;
     fill(saveBtn, icon("down", 20), "Download ", el("span", {}, dims)); saveBtn.setAttribute("aria-label", `Download as a ${isMac ? "wallpaper" : "picture"}, ${dims.replace("×", "by")}`);

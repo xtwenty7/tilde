@@ -1,5 +1,5 @@
 /**
- * The front door of "Feed it a photo".
+ * The front door of "Snap your own".
  *
  * Nothing is uploaded, so the thing to protect is the visitor's own browser tab.
  * Every file is checked here BEFORE the browser is allowed to decode it:

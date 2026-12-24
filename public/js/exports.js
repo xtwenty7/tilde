@@ -1,5 +1,5 @@
 /**
- * Every way a picture can leave "Feed it a photo", and the one place that decides who may use each.
+ * Every way a picture can leave "Snap your own", and the one place that decides who may use each.
  *
  * All of them are free today. To charge for one later, change its `access` from "free" to a plan name and
  * teach `entitled` how to check it. The maker already asks `authorize` before every save, and already

@@ -22,7 +22,7 @@ export const fill = (e, ...kids) => e.replaceChildren(...kids.flat().filter(k =>
 const NS = "http://www.w3.org/2000/svg", s = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
 const p = d => ["path", { d }], c = (cx, cy, r) => ["circle", { cx, cy, r }], r = (x, y, width, height, rx) => ["rect", { x, y, width, height, rx }];
 const ICONS = {
-  "evergreen": [p("M12 2.8 7.6 8.4h2.1L6 13.2h2.4L4.4 18.4h15.2l-4-5.2H18l-3.7-4.8h2.1zM12 18.4v2.8")],
+  "walk-home": [c(12.9, 4.3, 1.9), p("M12.3 8.6 10.7 14l3.3 2.7.9 4.6M10.7 14l-.9 3.4-3 3.7M12.3 8.6 8.6 10.7l-.7 3M12.3 8.6l2.4 3.3 3 .9")],
   "dead-stare": [p("M4.2 3.6 8 6.2a9.6 9.6 0 0 1 8 0l3.8-2.6v9.6a7.8 7.8 0 0 1-15.6 0z"), c(8.6, 11.8, 2.1), c(15.4, 11.8, 2.1), p("m11.2 14.8.8 1.6.8-1.6")],
   "night-train": [r(5, 3, 14, 14, 3.2), p("M5 10.5h14M12 3v7.5M8.6 13.8h.01M15.4 13.8h.01M8.2 17 6 21M15.8 17l2.2 4")],
   "one-window": [r(4.5, 3.5, 15, 17, 2), p("M12 3.5v17M4.5 11.5h15")],

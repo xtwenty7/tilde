@@ -2,7 +2,7 @@
 
 ## The short version
 
-Tilde is static files on Cloudflare, plus one very small endpoint. "Feed it a photo" runs entirely in the visitor's browser. So there are three places worth defending, and most of the work is in the first.
+Tilde is static files on Cloudflare, plus one very small endpoint. "Snap your own" runs entirely in the visitor's browser. So there are three places worth defending, and most of the work is in the first.
 
 ```
  visitor's picture                      Cloudflare
