@@ -1,13 +1,13 @@
 Tilde abuse checks
   target    https://tilde-wallpapers.tilde-live.workers.dev
   endpoint  POST /api/report
-  started   2026-12-24 09:56:47 UTC
+  started   2026-12-24 23:12:36 UTC
 
 1. Security headers on live responses
   PASS  / (200)  11 of 11
   PASS  /js/app.js (200)  11 of 11
   PASS  /previews/share.jpg (200)  11 of 11
-  PASS  /wallpapers/dead-stare.mp4 (200)  11 of 11
+  PASS  /previews/dead-stare.mp4 (200)  11 of 11
   PASS  /no-such-page (404)  11 of 11
   PASS  /api/report (400)  9 of 9
 
@@ -36,19 +36,19 @@ Tilde abuse checks
   PASS  XSS in the code  400
   PASS  XSS in an extra field  400
   PASS  fake log line in the code  400
+  ....  waiting 61s for the rate limit to reset
   PASS  a file name slipped in  400
   PASS  broken JSON  400
-  ....  waiting 61s for the rate limit to reset
   PASS  bytes that aren't text  400
   PASS  empty body  400
   PASS  body of 97 bytes, one too many  413
   PASS  body of 1 MB  413
   PASS  Content-Type: text/plain  415
+  ....  waiting 61s for the rate limit to reset
   PASS  Content-Type: a form  415
   PASS  Content-Type: text/html  415
   PASS  from another website  403
   PASS  from a lookalike website  403
-  ....  waiting 61s for the rate limit to reset
   PASS  no Origin at all  403
   PASS  GET  405
   PASS  PUT  405
@@ -59,11 +59,11 @@ Tilde abuse checks
 
 6. A rapid burst trips the rate limit
   ....  waiting 61s for the rate limit to reset
-  ....  40 requests in 10.3s: 204 204 204 204 204 204 204 204 204 204 204 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429
-  PASS  the first ones get through  11 accepted
-  PASS  then it answers 429  29 refused, starting at request 12
+  ....  40 requests in 2.5s: 204 204 204 204 204 204 204 204 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429
+  PASS  the first ones get through  8 accepted
+  PASS  then it answers 429  32 refused, starting at request 9
   PASS  nothing but 204 and 429
   PASS  still refusing at the end
   PASS  429 says when to come back  Retry-After: 60
 
-47 passed, 0 failed, 0 warnings   finished 10:00:14 UTC
+47 passed, 0 failed, 0 warnings   finished 23:15:46 UTC
