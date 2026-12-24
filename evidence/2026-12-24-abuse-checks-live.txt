@@ -1,0 +1,69 @@
+Tilde abuse checks
+  target    https://tilde-wallpapers.tilde-live.workers.dev
+  endpoint  POST /api/report
+  started   2026-12-24 09:56:47 UTC
+
+1. Security headers on live responses
+  PASS  / (200)  11 of 11
+  PASS  /js/app.js (200)  11 of 11
+  PASS  /previews/share.jpg (200)  11 of 11
+  PASS  /wallpapers/dead-stare.mp4 (200)  11 of 11
+  PASS  /no-such-page (404)  11 of 11
+  PASS  /api/report (400)  9 of 9
+
+2. security.txt
+  PASS  served as plain text  200 text/plain; charset=utf-8
+  PASS  Contact is a private GitHub advisory link
+  PASS  Expires is in the future and under a year away  187 days left
+
+3. Nothing else answers under /api, and the address can't carry messages
+  PASS  POST /api  405
+  PASS  POST /api/  404
+  PASS  POST /api/log  404
+  PASS  POST /api/logs  404
+  PASS  POST /api/report/  404
+  PASS  POST /api/report/../admin  404
+  PASS  POST /API/REPORT  405
+  PASS  POST /api/report with words after a ?  404
+  PASS  POST /api/report with a script after a ?  404
+
+4. Bad reports are refused, with an empty answer
+  PASS  unknown reason code  400
+  PASS  right word, wrong case  400
+  PASS  built-in name: __proto__  400
+  PASS  code is a list  400
+  PASS  wrong version  400
+  PASS  XSS in the code  400
+  PASS  XSS in an extra field  400
+  PASS  fake log line in the code  400
+  PASS  a file name slipped in  400
+  PASS  broken JSON  400
+  ....  waiting 61s for the rate limit to reset
+  PASS  bytes that aren't text  400
+  PASS  empty body  400
+  PASS  body of 97 bytes, one too many  413
+  PASS  body of 1 MB  413
+  PASS  Content-Type: text/plain  415
+  PASS  Content-Type: a form  415
+  PASS  Content-Type: text/html  415
+  PASS  from another website  403
+  PASS  from a lookalike website  403
+  ....  waiting 61s for the rate limit to reset
+  PASS  no Origin at all  403
+  PASS  GET  405
+  PASS  PUT  405
+  PASS  DELETE  405
+
+5. A good report is accepted
+  PASS  known reason code  204
+
+6. A rapid burst trips the rate limit
+  ....  waiting 61s for the rate limit to reset
+  ....  40 requests in 10.3s: 204 204 204 204 204 204 204 204 204 204 204 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429
+  PASS  the first ones get through  11 accepted
+  PASS  then it answers 429  29 refused, starting at request 12
+  PASS  nothing but 204 and 429
+  PASS  still refusing at the end
+  PASS  429 says when to come back  Retry-After: 60
+
+47 passed, 0 failed, 0 warnings   finished 10:00:14 UTC

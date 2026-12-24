@@ -1,0 +1,12 @@
+{
+  // The emergency version of the site: every page and download, and no code of ours running anywhere.
+  // Publish it with:   npx wrangler deploy -c wrangler.static.jsonc
+  // Go back with:      npm run deploy
+  // RUNBOOK.md says when. The name has to match wrangler.jsonc, or this would open a second site.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tilde-wallpapers",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "public", "not_found_handling": "404-page" }
+}

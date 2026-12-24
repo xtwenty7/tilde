@@ -6,7 +6,18 @@ Free live wallpapers for Mac, drawn entirely in letters, and a maker that turns 
 - **Snap your own** turns a visitor's own picture into a wallpaper, in the browser. Pictures are never uploaded.
 - **Not on a Mac?** You can save any scene, or your own picture, as a still.
 
-It's also a security exercise: a small real site, hardened on purpose, so it can be tested and written about. [ARCHITECTURE.md](ARCHITECTURE.md) has the trust boundary, the threats and what's deliberately left open. [SECURITY.md](SECURITY.md) says how to report a problem.
+It's also a security exercise: a small real site, hardened on purpose, so it can be tested and written about.
+
+## Security
+
+| Read this | To find out |
+| --- | --- |
+| [THREAT_MODEL.md](THREAT_MODEL.md) | Who might attack it, what stops them, and what's still open |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How each defence works, and why |
+| [RUNBOOK.md](RUNBOOK.md) | How to publish, undo, read the log, and what to do in a break-in or a flood |
+| [SECURITY.md](SECURITY.md) | How to report a problem, and what's fair game to test |
+| [tests/abuse_checks.py](tests/abuse_checks.py) | The checks that knock on the live site the way an attacker would |
+| [evidence](evidence) | Results from real runs, including a flaw that was found and fixed |
 
 The scenes, the site and the tests were built with Claude.
 
@@ -17,7 +28,7 @@ You need [Node](https://nodejs.org) 22 or newer.
 ```sh
 npm install
 npm run dev            # the real Worker and headers, on your own machine
-npm test               # 30 checks, a few seconds
+npm test               # 37 checks, a few seconds
 npm run test:browser   # the whole site in Chrome, about three minutes
 ```
 
@@ -68,7 +79,8 @@ src/worker.js    the only code that runs on the server: POST /api/report
 engine/          the picture engine, and the libraries it bundles
 scripts/         checksums, build, set-repo
 test/            unit tests, browser tests, test pictures
-tests/           abuse_checks.py, which runs against the live site
+tests/           abuse_checks.py, which runs against the live site, and make_fixtures.py, which makes hostile pictures to try by hand
+wrangler.static.jsonc   the site with no code behind it, for emergencies (see RUNBOOK.md)
 ```
 
 ## Licences
