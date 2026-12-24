@@ -6,17 +6,18 @@ What to do when something needs doing, or goes wrong. Run every command from thi
 | --- | --- |
 | Live site | https://tilde-wallpapers.tilde-live.workers.dev/ |
 | Worker | `tilde-wallpapers` on Cloudflare |
+| The app | https://github.com/xtwenty7/tilde/releases |
 | Reports from strangers | https://github.com/xtwenty7/tilde/security/advisories |
 | `security.txt` runs out | 30 June 2027 |
 
-**In trouble now?** [A: someone got in](#a-someone-got-into-an-account-or-a-token-leaked) · [B: the endpoint is being flooded](#b-the-endpoint-is-being-flooded) · [C: a download is wrong](#c-a-download-doesnt-match-its-checksum) · [D: someone reported a problem](#d-someone-reported-a-security-problem) · [Take the site down](#take-the-site-down)
+**In trouble now?** [A: someone got in](#a-someone-got-into-an-account-or-a-token-leaked) · [B: the endpoint is being flooded](#b-the-endpoint-is-being-flooded) · [C: the app is wrong](#c-something-is-wrong-with-the-app) · [D: someone reported a problem](#d-someone-reported-a-security-problem) · [Take the site down](#take-the-site-down)
 
 ## Everyday jobs
 
 ### Publish a change
 
 ```sh
-npm test               # stops you if a checksum, header or policy is wrong
+npm test               # stops you if a header, a policy or the app's list is wrong
 git add -A && git commit -m "What changed" && git push
 npm run deploy         # runs the tests again, then publishes
 ```
@@ -26,6 +27,16 @@ Then check it from outside. It takes about three minutes, and the last line shou
 ```sh
 python3 tests/abuse_checks.py | tee evidence/$(date +%F)-abuse-checks-live.txt
 ```
+
+### Release a new version of the app
+
+Change the version in `mac/Info.plist`, commit and push. Then tag it with the same number:
+
+```sh
+git tag v1.1 && git push origin v1.1
+```
+
+GitHub builds and publishes it in a few minutes. Watch it at https://github.com/xtwenty7/tilde/actions, then download it the way a stranger would and open it. The site's button always points at the newest release.
 
 ### Undo a bad change
 
@@ -98,7 +109,7 @@ The site itself is safe. Static files don't run our code, and the log can't fill
    npx wrangler deploy -c wrangler.static.jsonc
    ```
 
-   Pages, downloads and "Snap your own" all keep working. Only the counting stops.
+   Pages, previews and "Snap your own" all keep working. Only the counting stops.
 5. **Keep the evidence.** Save some log lines in `evidence`. They're safe to publish as they are, because they never held an address.
 6. **Switch it back on** with `npm run deploy` once it's quiet, then run `tests/abuse_checks.py`.
 7. **Write down** when it started and stopped, and what you did.
@@ -109,11 +120,16 @@ The site itself is safe. Static files don't run our code, and the log can't fill
 - *Blocking them with a firewall rule.* That needs our own domain. A `workers.dev` address can't have one.
 - *Lowering the rate limit, or answering 503.* The request has already been counted by then.
 
-## C: A download doesn't match its checksum
+## C: Something is wrong with the app
 
-1. Compare the live file with the list: `shasum -a 256 ~/Downloads/"the file.mp4"` against `public/SHA256SUMS.txt` **in this repository**, not on the site.
-2. Run `npm run manifest -- --check`. If it fails, your own copy changed. Put the right file back from git.
-3. If your copy is fine and the live one is wrong, assume someone got into the Cloudflare account. Go to A.
+**Signs:** a copy that fails `gh attestation verify`, a release you didn't make, or someone saying it did something strange.
+
+1. **Take it away first.** On the Releases page, open the release and delete it, or mark it as a pre-release. The site's button then goes to the one before.
+2. **Check the copy people had.** `gh attestation verify tilde.dmg -R xtwenty7/tilde`
+   - *It fails:* the file didn't come from us. If it was on our Releases page, someone got into the GitHub account. Go to A.
+   - *It passes:* the file came from our code, so the problem is in the code. The note names the commit. Look at what changed.
+3. **Fix it and release a new version.** Never reuse a version number.
+4. **Tell people.** The app can't go online, so it can't warn them or update itself. Say it on the site, in the release and wherever you posted it, with the exact versions affected.
 
 ## D: Someone reported a security problem
 

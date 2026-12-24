@@ -2,49 +2,41 @@
 
 Who might attack Tilde, how, what stops them, and what's still open.
 
-Last reviewed 24 December 2026, against Worker version `7f68c413-d014-4767-aced-962be824891b`. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
+Last reviewed 24 December 2026, before the first release of the Mac app. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
 
 ## 1. What there is, and where the boundaries are
 
-- **The static site**, on Cloudflare: https://tilde-wallpapers.tilde-live.workers.dev/. It serves the pages and eight downloadable scenes.
+- **The static site**, on Cloudflare: https://tilde-wallpapers.tilde-live.workers.dev/. It serves the pages and short previews of the eight scenes.
+- **The Mac app.** It has the eight wallpapers inside and hangs one behind the desktop icons. It runs in Apple's sandbox and can't go online. People get it from this repository's Releases page.
 - **The visitor's browser.** "Snap your own" opens the picture, draws it and makes the video there. Pictures, file names and hidden words never leave the visitor's computer.
 - **One endpoint**, `POST /api/report`. It accepts a reason from a fixed list, such as `file_too_large`, and nothing else.
-- **Publishing:** this repository, and the computer that deploys it.
+- **Publishing:** this repository, GitHub's machine that builds the app from it, and the computer that deploys the site.
 
 ```
 [Visitor's browser]
    |- pages, scenes, security headers   <-----------  Cloudflare, static files
    |- "Snap your own": opens, draws and saves here. Nothing is uploaded
-   '- one word when something fails     ----------->  POST /api/report, with rate limits
+   |- one word when something fails     ----------->  POST /api/report, with rate limits
+   '- "Get tilde"                       <-----------  GitHub Releases, built from this code
+
+[Visitor's Mac]
+   '- tilde.app, in a sandbox: the eight, and any video they hand it. No network
 ```
 
 ### The eight scenes
 
-Each scene is one MP4 and two stills, so there are 24 files to download. The SHA-256 of every one is in [public/SHA256SUMS.txt](public/SHA256SUMS.txt).
-
-| Scene | Video | Stills |
-| --- | --- | --- |
-| Walk Home | `wallpapers/walk-home.mp4` | `stills/walk-home-wide.jpg`, `-tall.jpg` |
-| Night Train | `wallpapers/night-train.mp4` | `stills/night-train-wide.jpg`, `-tall.jpg` |
-| One Window | `wallpapers/one-window.mp4` | `stills/one-window-wide.jpg`, `-tall.jpg` |
-| Drift | `wallpapers/drift.mp4` | `stills/drift-wide.jpg`, `-tall.jpg` |
-| Lantern Boat | `wallpapers/lantern-boat.mp4` | `stills/lantern-boat-wide.jpg`, `-tall.jpg` |
-| Quicksilver | `wallpapers/quicksilver.mp4` | `stills/quicksilver-wide.jpg`, `-tall.jpg` |
-| Every Sea | `wallpapers/every-sea.mp4` | `stills/every-sea-wide.jpg`, `-tall.jpg` |
-| Dead Stare | `wallpapers/dead-stare.mp4` | `stills/dead-stare-wide.jpg`, `-tall.jpg` |
-
-Walk Home replaced Evergreen on 24 December 2026. Evergreen's old addresses answer 404.
+Walk Home, Night Train, One Window, Drift, Lantern Boat, Quicksilver, Every Sea and Dead Stare. Each has a folder in [mac/shelf](mac/shelf), and [list.json](mac/shelf/list.json) holds the SHA-256 of every wallpaper. Until 24 December 2026 the site offered them as separate files. Those addresses now answer 404.
 
 ## 2. What's worth protecting
 
 1. **A visitor's picture**, and the location and camera details hidden in it
 2. **A visitor's browser and computer**, which a hostile file could freeze or crash
-3. **The downloads**, so people get the file we made
+3. **The app**, so people get the one we made, and it can't be used against them
 4. **The log**, which should hold nothing about a visitor and nothing a stranger wrote, so it can be trusted when something goes wrong
 5. **The endpoint and its daily allowance** of free requests
 6. **The accounts that can change the site:** Cloudflare, GitHub, and the computer that deploys it
 
-We expect people who hand a visitor a hostile picture, people who poke the endpoint with a script, people who'd like to swap a download for their own file, and people who get into one of the accounts above.
+We expect people who hand a visitor a hostile picture, people who poke the endpoint with a script, people who'd like to swap the app for their own, and people who get into one of the accounts above.
 
 ## 3. Threats and controls
 
@@ -66,14 +58,15 @@ We expect people who hand a visitor a hostile picture, people who poke the endpo
 | T7 | The endpoint is flooded | 96-byte limit, 10 requests a minute per visitor, and 60 log lines a minute per kind of event | `tests/abuse_checks.py`, sections 4 and 6 | **Low.** Refused requests still use up the free daily allowance. A big flood could finish it, and then only the counting stops. The 60 lines are shared by everyone at one Cloudflare location, so one noisy visitor can use up that minute's `rate_limited` lines. To see how big a flood really is, use Cloudflare's own count of 429 and 400 answers and not the log. Blocking an attacker before they reach us needs our own domain |
 | T8 | Another website uses its visitors' browsers to send us reports | The endpoint refuses any origin but our own | `tests/abuse_checks.py`, section 4 | **Low.** A script can claim any origin, so treat the counts as a hint and not as proof |
 
-### Downloads and publishing
+### The app and publishing
 
 | # | Threat | What stops it | How we know | What's left |
 | --- | --- | --- | --- | --- |
-| T9 | A download is swapped or damaged | Published checksums, checked by `npm test` before every deploy | `test/site.test.mjs` | **Medium.** The checksums sit on the same site as the files, so they prove nothing if T10 happens |
-| T10 | Someone gets into the Cloudflare or GitHub account, or a token leaks | Two-step sign-in, which each account has to have switched on. The project holds no keys or tokens, and git ignores the files that usually do | Not tested. Nothing in this repository can check it | **High impact.** They could change the site, the files and the checksums together. See [RUNBOOK.md](RUNBOOK.md), section A |
-| T11 | A library or build tool turns hostile | The page loads nothing from other sites. The one bundled library, mp4-muxer, is kept in the repository. Build tools are pinned by `package-lock.json` | `npm audit` found no known problems on 24 December 2026 | **Medium.** 102 build packages run on the computer that deploys |
-| T12 | The Mac app we point people to goes bad | We link to Wallpaper Play in the Mac App Store and to Wallper's own site | Not tested | **Low.** Both are made by other people, and we can't check their updates |
+| T9 | Someone hands out a changed copy of the app | GitHub builds it from this code and signs a note saying so. Anyone can check theirs with `gh attestation verify`. The page only links to our own Releases page | `test/site.test.mjs` checks the link and the build steps | **Medium.** Most people won't check. A copy passed around elsewhere looks the same, and macOS gives both the same warning |
+| T10 | Someone gets into the Cloudflare or GitHub account, or a token leaks | Two-step sign-in, which each account has to have switched on. The project holds no keys or tokens, and git ignores the files that usually do | Not tested. Nothing in this repository can check it | **High impact.** They could change the site and where its button points, or change the code and release a bad app with a genuine note. See [RUNBOOK.md](RUNBOOK.md), section A |
+| T11 | A library or build tool turns hostile | The page loads nothing from other sites. The one bundled library, mp4-muxer, is kept in the repository. The app uses no libraries at all. Build tools are pinned by `package-lock.json`, and the two GitHub steps that build the app are pinned to exact commits | `npm audit` found no known problems on 24 December 2026 | **Medium.** 102 build packages run on the computer that deploys |
+| T12 | A hostile video, opened in the app, attacks macOS's video player | The sandbox. A hijacked app still couldn't go online or read other files. It could change the wallpaper, as tilde does | `npm test` checks the app has exactly two permissions | **Low.** It needs a bug in macOS, and a second one to get out of the sandbox |
+| T13 | We teach people to click past Apple's warning, and someone else uses that habit against them | The page says why the warning is there, says to do it only for something you trust, and shows how to check. It never gives a command that skips the check, or says to turn Gatekeeper off | Read the page | **Accepted, and it's a real cost.** The fix is Apple's paid signing, at $99 a year |
 
 ## 4. Out of scope
 
@@ -96,6 +89,6 @@ Do it before any of these ship, because each one changes the answers above:
 - Taking payments, or locking anything
 - Accepting uploads
 - Adding accounts, cookies, analytics or anything loaded from another site
-- Releasing the Mac app, which has to be signed and notarized by Apple before strangers should trust it. MP4s and JPGs don't need that
+- Giving the app permission to go online, for example to fetch new scenes
 - Moving to our own domain
 - Adding or swapping a scene

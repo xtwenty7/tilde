@@ -2,7 +2,7 @@
 
 ## The short version
 
-Tilde is static files on Cloudflare, plus one very small endpoint. "Snap your own" runs entirely in the visitor's browser. So there are three places worth defending, and most of the work is in the first.
+Tilde is static files on Cloudflare, plus one very small endpoint, plus a Mac app that GitHub builds. "Snap your own" runs entirely in the visitor's browser. So there are four places worth defending, and most of the work is in the first.
 
 ```
  visitor's picture                      Cloudflare
@@ -71,9 +71,31 @@ The origin check stops other websites using a visitor's browser to send reports.
 
 The visitor's address is used as a counter key for the rate limit and isn't stored by us. Cloudflare still sees it, as any host does. Browsers with Global Privacy Control on don't send reports at all.
 
-## Downloads
+## 4. The Mac app: `mac/`
 
-Every download's SHA-256 is in `public/SHA256SUMS.txt` and on the page, written by `npm run manifest` and checked by `npm test`, which runs before every deploy. That catches a broken or swapped file. It can't help if someone takes over the Cloudflare account, because they could change both. Publishing the checksums somewhere else too, such as a signed GitHub release, would cover that.
+Three Swift files, no libraries. It draws a window behind the desktop icons and plays a video in it.
+
+**What it's allowed to do** is in `mac/Tilde.entitlements`, and there are two lines: run inside Apple's sandbox, and read a file the user hands it. It has no permission to use the network, so it can't download, update itself or report anything, whatever a bug or a hostile video made it try. macOS enforces that, not our code. `npm test` fails if a third permission turns up.
+
+**The eight wallpapers are inside it.** Each one's SHA-256 is in `mac/shelf/list.json`, and the app checks it before it plays the file. That catches damage. It isn't protection from someone who can already change files inside the app, because they could change the list too.
+
+**Your own video** is copied into the app's own folder and opened by macOS's video player. A hostile one is the biggest risk the app takes, and the sandbox is what limits it.
+
+**The still underneath.** While you swipe between desktops, in the previews at the top and on the lock screen, macOS shows its own wallpaper and not an app's window. So `mac/Still.swift` sets that to a still of whatever is hung, on every desktop, notes what was there, and puts it back when you take it down or quit. Three things to know:
+
+- The public call only reaches the desktop you're on. The others need calls Apple doesn't document (`DesktopPictureSetDisplayForSpace` and three more), looked up by name. If an update removes them, each desktop gets its still when you visit it.
+- An app can't put back a moving wallpaper, only a picture. The page and the menu both say so.
+- The note is the old picture's path and how it fitted the screen. It stays in the app's own folder, and the picture itself is never opened.
+
+**The download.** A version tag makes GitHub build the app from this repository, on its own machine, and publish it on the Releases page with a signed note that says which commit it came from. Anyone can check theirs:
+
+```sh
+gh attestation verify ~/Downloads/tilde.dmg -R xtwenty7/tilde
+```
+
+This is stronger than a checksum on our own site, because someone who breaks into the site can't forge it. It proves where the file came from. It doesn't prove the code is good, and it doesn't help if someone gets into the GitHub account and changes the code.
+
+**It isn't signed with Apple.** That costs $99 a year and we've chosen not to pay it, so macOS warns each new person once and makes them allow the app by hand. The page says so before they download. What's lost is real: Apple hasn't scanned it, and can't switch it off everywhere if it ever went bad.
 
 ## Charging for exports later
 

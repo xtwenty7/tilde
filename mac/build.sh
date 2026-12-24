@@ -1,0 +1,50 @@
+#!/bin/bash
+# Builds tilde.app and tilde.dmg on this Mac, then tests them.      bash build.sh
+# The same, then puts it in Applications and opens it:              bash build.sh install
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p build
+exec > >(tee build/log.txt) 2>&1
+trap 'echo; echo "RESULT: stopped at line $LINENO"; sleep 0.3' ERR
+
+xcrun --find swiftc >/dev/null 2>&1 || { echo "Apple's command line tools are missing. Run this, then try again:   xcode-select --install"; echo "RESULT: no compiler"; exit 1; }
+echo "macOS $(sw_vers -productVersion), $(uname -m)"; xcrun swiftc --version 2>&1 | head -1
+
+APP=build/tilde.app; BIN="$APP/Contents/MacOS/Tilde"; SDK="$(xcrun --sdk macosx --show-sdk-path)"
+rm -rf "$APP" build/disk build/look build/tilde.dmg build/arm64 build/x86_64
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/disk build/look
+
+for CHIP in arm64 x86_64; do
+  echo "Compiling for $CHIP"
+  xcrun swiftc -O -swift-version 5 -parse-as-library -module-name TildeApp -sdk "$SDK" -target "$CHIP-apple-macos13.0" Tilde.swift Still.swift Menu.swift -o "build/$CHIP"
+done
+lipo -create build/arm64 build/x86_64 -output "$BIN"
+rm -f build/arm64 build/x86_64
+
+cp Info.plist "$APP/Contents/Info.plist"; cp -R AppIcon.icns shelf fonts "$APP/Contents/Resources/"
+chmod -R a+rX "$APP"
+plutil -lint "$APP/Contents/Info.plist" Tilde.entitlements
+xattr -cr "$APP"
+codesign --force --options runtime --entitlements Tilde.entitlements --sign "${SIGN_AS:--}" "$APP"
+codesign --verify --strict --verbose=2 "$APP"
+echo "Allowed to:"; codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -convert json -o - - || true; echo
+
+echo "Testing the app itself"
+"$BIN" --check
+"$BIN" --draw 2>/dev/null | while read -r WORD NAME DATA; do if [ "$WORD" = PICTURE ]; then echo "$DATA" | base64 -D > "build/look/$NAME.png"; echo "drew  the menu: $NAME"; fi; done || echo "The menu's pictures didn't come out. The app itself is fine."
+
+cp -R "$APP" build/disk/; ln -s /Applications build/disk/Applications
+hdiutil create -quiet -volname tilde -srcfolder build/disk -ov -format UDZO build/tilde.dmg
+rm -rf build/disk
+echo "tilde.dmg  $(du -h build/tilde.dmg | cut -f1 | tr -d ' ')  sha256 $(shasum -a 256 build/tilde.dmg | cut -d' ' -f1)"
+
+if [ "${1:-}" = install ]; then
+  pkill -x Tilde 2>/dev/null && sleep 1 || true
+  rm -rf /Applications/tilde.app
+  cp -R "$APP" /Applications/
+  open /Applications/tilde.app
+  echo "Installed and opened. Look for the ~ at the top of your screen."
+  sleep 6; echo "What macOS has on each desktop now:"; "$BIN" --desktops || true
+fi
+echo; echo "RESULT: built"
+sleep 0.3

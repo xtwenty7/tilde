@@ -1,0 +1,36 @@
+# Builds tilde.dmg from the code in this repository, signs a note saying so, and puts it on the Releases page.
+# It only runs for a version tag:   git tag v1.0 && git push origin v1.0
+name: Release the Mac app
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write        # to make the release
+      id-token: write        # these two are for the signed note
+      attestations: write
+    steps:
+      # Actions are pinned to an exact commit, so nobody can swap one under the same name
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag and the app have to agree on the version
+        run: test "v$(plutil -extract CFBundleShortVersionString raw mac/Info.plist)" = "$GITHUB_REF_NAME"
+      - name: Build and test
+        run: bash mac/build.sh
+      - name: Sign a note saying where this file came from
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: mac/build/tilde.dmg
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { cat mac/RELEASE.md; echo; echo "SHA-256: \`$(shasum -a 256 mac/build/tilde.dmg | cut -d' ' -f1)\`"; } > notes.md
+          gh release create "$GITHUB_REF_NAME" mac/build/tilde.dmg --repo "$GITHUB_REPOSITORY" --verify-tag --title "tilde ${GITHUB_REF_NAME#v}" --notes-file notes.md

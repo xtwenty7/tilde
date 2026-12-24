@@ -1,17 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
-import { measure, asModule, asSums, paths } from "../scripts/manifest.mjs";
+import { createHash } from "node:crypto";
 import { SCENES } from "../public/js/scenes.js";
 
 const at = p => new URL("../" + p, import.meta.url), text = p => readFile(at(p), "utf8");
 const all = async (dir = "public/") => (await Promise.all((await readdir(at(dir), { withFileTypes: true })).map(e => e.isDirectory() ? all(dir + e.name + "/") : [dir + e.name]))).flat();
 const ours = (await all()).filter(f => f.endsWith(".js"));
 
-test("every download matches its published checksum", async () => {
-  const files = await measure(); assert.equal(await readFile(paths.module, "utf8"), asModule(files), 'run "npm run manifest"'); assert.equal(await readFile(paths.sums, "utf8"), asSums(files));
-  assert.equal(SCENES.length, 8); assert.deepEqual(Object.keys(files).filter(f => f.startsWith("wallpapers/")).sort(), SCENES.map(s => `wallpapers/${s.slug}.mp4`).sort());
-  for (const s of SCENES) { for (const f of [`stills/${s.slug}-tall.jpg`, `stills/${s.slug}-wide.jpg`]) assert.ok(files[f], f); for (const x of ["mp4", "webp"]) await stat(at(`public/previews/${s.slug}.${x}`)); }
+test("every scene has its parts, the wallpapers themselves aren't here, and nothing is too big for Cloudflare", async () => {
+  assert.equal(SCENES.length, 8); for (const s of SCENES) for (const f of [`${s.slug}.mp4`, `${s.slug}.webp`, `peek-${s.slug}.webp`]) await stat(at(`public/previews/${f}`));
+  for (const f of await all()) { assert.ok(!/^public\/(wallpapers|stills)\//.test(f), `${f} belongs in the app`); assert.ok((await stat(at(f))).size <= 25 * 1024 * 1024, `${f} is over 25 MiB`); }
+});
+
+test("the only thing to download is the app, from our own GitHub page", async () => {
+  const h = await text("public/index.html"), app = h.match(/href="[^"]+\.(?:dmg|zip|pkg|mp4|jpg)"/g); assert.ok(app.length >= 2); for (const a of app) assert.equal(a, 'href="https://github.com/xtwenty7/tilde/releases/latest/download/tilde.dmg"');
 });
 
 test("no code path can turn text into markup or code", async () => {
@@ -19,7 +22,7 @@ test("no code path can turn text into markup or code", async () => {
 });
 
 test("the HTML has nothing the strict policy would block", async () => {
-  for (const f of ["public/index.html", "public/404.html"]) { const h = await text(f); assert.ok(!/<style\b|\sstyle=|\son[a-z]+\s*=\s*["']|javascript:|<base\b|<iframe\b|<form[^>]+action=/i.test(h), f); assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(h), f); assert.ok(!/(?:src|href)="https?:\/\/(?!apps\.apple\.com|www\.wallper\.app)[^"]*"/.test(h), f); }
+  for (const f of ["public/index.html", "public/404.html"]) { const h = await text(f); assert.ok(!/<style\b|\sstyle=|\son[a-z]+\s*=\s*["']|javascript:|<base\b|<iframe\b|<form[^>]+action=/i.test(h), f); assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(h), f); assert.ok(!/(?:src|href)="https?:\/\/(?!github\.com\/xtwenty7\/tilde(?:"|\/)|cli\.github\.com")[^"]*"/.test(h), f); }
 });
 
 test("security headers are all there and stay strict", async () => {
@@ -40,8 +43,19 @@ test("security.txt is complete and in date", async t => {
   if (s.includes("__OWNER__")) t.diagnostic('security.txt still has the placeholder link. When the repo is public: npm run set-repo -- owner/repo');
 });
 
+test("the Mac app can only do two things, and its list matches its shelf", async () => {
+  assert.deepEqual([...(await text("mac/Tilde.entitlements")).matchAll(/<key>([^<]+)<\/key><(\w+)\/>/g)].map(m => m.slice(1).join("=")), ["com.apple.security.app-sandbox=true", "com.apple.security.files.user-selected.read-only=true"], "no internet, no other files");
+  const list = JSON.parse(await text("mac/shelf/list.json")); assert.deepEqual(list.map(x => x.slug), SCENES.map(s => s.slug)); assert.deepEqual(list.map(x => x.name), SCENES.map(s => s.name.toLowerCase()));
+  for (const x of list) { const b = await readFile(at(`mac/shelf/${x.slug}/wallpaper.mp4`)); assert.equal(b.length, x.bytes, x.slug); assert.equal(createHash("sha256").update(b).digest("hex"), x.sha256, x.slug); for (const f of ["preview.mp4", "poster.jpg", "icon.png"]) await stat(at(`mac/shelf/${x.slug}/${f}`)); }
+  for (const f of ["mac/Tilde.swift", "mac/Still.swift", "mac/Menu.swift"]) assert.ok(!/URLSession|NWConnection|WKWebView|Process\(\)|NSAppleScript/.test(await text(f)), `${f} reaches for the internet or another program`);
+});
+
+test("the release is built from this code by pinned steps", async () => {
+  const y = await text(".github/workflows/release.yml"), uses = [...y.matchAll(/uses: (\S+)/g)].map(m => m[1]); assert.ok(uses.length >= 2); for (const u of uses) assert.match(u, /^actions\/[\w-]+@[0-9a-f]{40}$/, u); assert.match(y, /^permissions: \{\}$/m); assert.ok(!/secrets\.|pull_request/.test(y)); assert.match(y, /subject-path: mac\/build\/tilde\.dmg/);
+});
+
 test("nothing private is in the files that get published or committed", async () => {
-  for (const f of [...await all(), ...await all("src/"), ...await all("scripts/"), ...await all("engine/"), "wrangler.jsonc", "package.json", "README.md", "ARCHITECTURE.md", "SECURITY.md"]) {
+  for (const f of [...await all(), ...await all("src/"), ...await all("scripts/"), ...await all("engine/"), ...(await all("mac/")).filter(f => /\.(swift|plist|sh|md|json|entitlements)$/.test(f) && !f.startsWith("mac/build/")), ".github/workflows/release.yml", "wrangler.jsonc", "package.json", "README.md", "ARCHITECTURE.md", "SECURITY.md", "THREAT_MODEL.md", "RUNBOOK.md", "PENTEST_BRIEF.md"]) {
     assert.ok(!/\.DS_Store$|\.map$|\.env/.test(f), f); const b = await readFile(at(f), "latin1"); assert.ok(!/\/Users\/[a-z]|\/home\/[a-z]/i.test(b), `${f} mentions a home folder`); assert.ok(!/BEGIN [A-Z ]*PRIVATE KEY|api[_-]?token\s*[:=]/i.test(b), f);
   }
 });

@@ -4,8 +4,7 @@ import { isMac } from "./env.js";
 import { inspect, decode, safeName, safeNote, Rejected, REASONS } from "./guard.js";
 import { authorize } from "./exports.js";
 import { report } from "./report.js";
-import { hand, sha256 } from "./files.js";
-import { addOwn } from "./setup.js";
+import { hand } from "./files.js";
 import { Crop, lay } from "./crop.js";
 
 const PRIVACY = "Your picture stays on this device. It's never uploaded.";
@@ -117,8 +116,7 @@ export function Maker({ go, open, moving }) {
         blob = await lab.save(pic, { ...o }, c, { progress, signal }); title = `${name} - Tilde.mp4`;
       }
       const how = await hand(blob, title, { share: !isMac && navigator.maxTouchPoints > 1 });
-      if (how === "closed") say(PRIVACY); else if (isMac) say("It's in your downloads. ", el("a", { className: "link", href: "#how" }, "See how to set it"), "."); else say(how === "shared" ? "Saved it? Set it from your wallpaper settings." : "It's in your downloads. Set it from your wallpaper settings.");
-      if (isMac) sha256(blob).then(h => addOwn(title, h)).catch(() => {});
+      if (how === "closed") say(PRIVACY); else if (isMac) say("It's in your downloads. Drop it on the ~ to hang it. ", el("a", { className: "link", href: "#how" }, "No ~ yet?")); else say(how === "shared" ? "Saved it? Set it from your wallpaper settings." : "It's in your downloads. Set it from your wallpaper settings.");
     } catch (e) {
       if (e?.name === "AbortError") say(PRIVACY); else { console.warn(e); report("export_failed"); say("That didn't save. Try again, or make the digits bigger."); }
     } finally { halt = null; saveBtn.classList.remove("busy"); stop.hidden = true; face(); dirty = true; this.tick(); }

@@ -1,0 +1,504 @@
+//  tilde for mac
+//  Lives in the menu bar and hangs a wallpaper made of letters behind your desktop icons.
+//
+//  What it's allowed to do is small on purpose. It runs in Apple's sandbox, it can't go online, and it can only read
+//  a file you hand it. The eight wallpapers are inside the app, and it won't play one unless its SHA-256 fingerprint
+//  matches the list. This file does the work. Still.swift matches macOS's own
+//  wallpaper to it, and Menu.swift draws what you see.
+
+import AppKit
+import AVFoundation
+import Combine
+import CryptoKit
+import ServiceManagement
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - The eight, and your own
+
+struct Piece: Decodable, Sendable { let slug: String, name: String, sha256: String, bytes: Int }
+
+enum Trouble: LocalizedError {
+    case damaged, notAVideo
+    var errorDescription: String? {
+        switch self {
+        case .damaged: return "that wallpaper is damaged. install tilde again"
+        case .notAVideo: return "tilde can't play that. use an mp4 or mov"
+        }
+    }
+}
+
+enum Store {
+    static let yours = "yours"
+    static let site = URL(string: "https://tilde-wallpapers.tilde-live.workers.dev/")!
+
+    /// The eight, inside the app: shelf/<slug>/wallpaper.mp4, preview.mp4, poster.jpg and icon.png, and a list with their fingerprints.
+    static let shelf = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("shelf", isDirectory: true)
+    static func part(_ slug: String, _ name: String) -> URL { shelf.appendingPathComponent(slug, isDirectory: true).appendingPathComponent(name) }
+    static let pieces: [Piece] = {
+        guard let data = try? Data(contentsOf: shelf.appendingPathComponent("list.json")) else { return [] }
+        return (try? JSONDecoder().decode([Piece].self, from: data)) ?? []
+    }()
+    static func name(_ slug: String) -> String { slug == yours ? "your own" : pieces.first { $0.slug == slug }?.name ?? slug }
+
+    /// Your own one, copied into tilde's folder so it still works after you tidy your downloads.
+    static let folder: URL = {
+        let place = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tilde", isDirectory: true)
+        try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+        return place
+    }()
+    static let yourPoster = folder.appendingPathComponent("yours.jpg")
+    static var yourFilm: URL? { ["yours.mp4", "yours.mov"].map { folder.appendingPathComponent($0) }.first { FileManager.default.fileExists(atPath: $0.path) } }
+
+    static func fingerprint(_ url: URL) throws -> String {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        var sum = SHA256()
+        while let part = try file.read(upToCount: 1 << 20), !part.isEmpty { sum.update(data: part) }
+        return sum.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+    /// True only for the exact file on the list. Size first, because it's free.
+    static func genuine(_ url: URL, _ piece: Piece) -> Bool {
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size == piece.bytes else { return false }
+        return (try? fingerprint(url)) == piece.sha256
+    }
+
+    /// The file to hang, checked. It runs away from the main thread, so the menu never stutters.
+    static func find(_ slug: String) async throws -> URL {
+        if slug == yours, let film = yourFilm { return film }
+        guard let piece = pieces.first(where: { $0.slug == slug }) else { throw Trouble.damaged }
+        let film = part(slug, "wallpaper.mp4")
+        guard genuine(film, piece) else { throw Trouble.damaged }
+        return film
+    }
+    static func adopt(_ url: URL) async throws -> URL {
+        let allowed = url.startAccessingSecurityScopedResource()
+        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+        let film = AVURLAsset(url: url)
+        guard (try? await film.load(.isPlayable)) == true, let tracks = try? await film.loadTracks(withMediaType: .video), !tracks.isEmpty else { throw Trouble.notAVideo }
+
+        // copy first and swap second, so a full disk can't lose the one you had
+        let files = FileManager.default, tail = url.pathExtension.lowercased() == "mov" ? "mov" : "mp4"
+        let new = folder.appendingPathComponent("new." + tail), home = folder.appendingPathComponent("yours." + tail)
+        try? files.removeItem(at: new)
+        do { try files.copyItem(at: url, to: new) } catch { try? files.removeItem(at: new); throw error }
+        for old in ["yours.mp4", "yours.mov", "yours.jpg"] { try? files.removeItem(at: folder.appendingPathComponent(old)) }
+        try files.moveItem(at: new, to: home)
+
+        let artist = AVAssetImageGenerator(asset: AVURLAsset(url: home))
+        artist.appliesPreferredTrackTransform = true
+        artist.maximumSize = CGSize(width: 1100, height: 1100)
+        if let shot = try? await artist.image(at: .zero).image, let jpg = NSBitmapImageRep(cgImage: shot).representation(using: .jpeg, properties: [.compressionFactor: 0.85]) { try? jpg.write(to: yourPoster) }
+        return home
+    }
+
+    /// Version 0.1 downloaded its wallpapers. They're inside the app now, so the old copies can go.
+    static func sweep() { for piece in pieces { try? FileManager.default.removeItem(at: folder.appendingPathComponent(piece.slug + ".mp4")) } }
+
+    /// `Tilde --check`: every part is here, every wallpaper is genuine, and a damaged one is refused.
+    static func check() -> Bool {
+        var fine = true
+        func say(_ ok: Bool, _ what: String) { print((ok ? "ok    " : "FAIL  ") + what); fine = fine && ok }
+        say(pieces.count == 8, "the shelf has 8 wallpapers (\(pieces.count))")
+        for piece in pieces {
+            let whole = ["preview.mp4", "poster.jpg", "icon.png"].allSatisfy { FileManager.default.fileExists(atPath: part(piece.slug, $0).path) } && NSImage(contentsOf: part(piece.slug, "icon.png")) != nil
+            say(whole && genuine(part(piece.slug, "wallpaper.mp4"), piece), "\(piece.name) is complete and matches its fingerprint")
+        }
+        if let piece = pieces.min(by: { $0.bytes < $1.bytes }), var data = try? Data(contentsOf: part(piece.slug, "wallpaper.mp4")), !data.isEmpty {
+            let bad = folder.appendingPathComponent("check.tmp")
+            defer { try? FileManager.default.removeItem(at: bad) }
+            data[data.count / 2] ^= 1
+            say((try? data.write(to: bad)) != nil && !genuine(bad, piece), "the same file with one bit changed is refused")
+        } else { say(false, "couldn't make a damaged copy to test with") }
+        for font in Look.fonts { say(NSFont(name: font, size: 12) != nil, "font \(font)") }
+        return fine
+    }
+}
+
+// MARK: - The wall: one window per screen, under the icons, with a pair of eyelids
+
+final class Wall: NSWindow {
+    private let room = CALayer(), upper = CAShapeLayer(), lower = CAShapeLayer()
+    private var player: AVQueuePlayer?, loop: AVPlayerLooper?, picture: AVPlayerLayer?, before: AVPlayerLayer?
+
+    init(on place: NSScreen) {
+        super.init(contentRect: place.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)       // right behind the icons, in front of anyone else's
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        isReleasedWhenClosed = false
+        ignoresMouseEvents = true
+        hasShadow = false
+        canHide = false
+        animationBehavior = .none
+        isOpaque = false                                                    // see-through until there's a picture, so the lids close over your old one
+        alphaValue = 0.995                                                  // a solid one can leave trails when you swipe back from a full screen app
+        backgroundColor = .clear
+        let view = NSView(frame: NSRect(origin: .zero, size: place.frame.size))
+        view.layer = room
+        view.wantsLayer = true
+        contentView = view
+        setFrame(place.frame, display: true)
+        room.frame = view.bounds
+        for (lid, top) in [(upper, true), (lower, false)] {
+            lid.path = Wall.lid(place.frame.size, top: top)
+            lid.fillColor = NSColor.black.cgColor
+            lid.contentsScale = place.backingScaleFactor
+            lid.zPosition = 1
+            room.addSublayer(lid)
+        }
+        lids(shut: false, over: 0)
+    }
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    /// An eyelid: a bit more than half the screen, with a curved edge, and wide enough to hide where the curve ends.
+    private static func lid(_ size: CGSize, top: Bool) -> CGPath {
+        let left = -0.1 * size.width, right = 1.1 * size.width, curve = 0.08 * size.height, way: CGFloat = top ? 1 : -1
+        let edge = (top ? 0.44 : 0.56) * size.height, far = (top ? 1.2 : -0.2) * size.height, path = CGMutablePath()
+        path.move(to: CGPoint(x: left, y: far))
+        path.addLine(to: CGPoint(x: left, y: edge + way * curve))
+        path.addQuadCurve(to: CGPoint(x: right, y: edge + way * curve), control: CGPoint(x: size.width / 2, y: edge - way * curve))
+        path.addLine(to: CGPoint(x: right, y: far))
+        path.closeSubpath()
+        return path
+    }
+    func lids(shut: Bool, over seconds: Double) {
+        let away = 0.6 * frame.height
+        CATransaction.begin()
+        CATransaction.setDisableActions(seconds == 0)
+        CATransaction.setAnimationDuration(seconds)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: 0.5, 0, 0.3, 1))
+        upper.transform = shut ? CATransform3DIdentity : CATransform3DMakeTranslation(0, away, 0)
+        lower.transform = shut ? CATransform3DIdentity : CATransform3DMakeTranslation(0, -away, 0)
+        CATransaction.commit()
+    }
+
+    /// The new picture goes in front of the old one, which stays until the new one has something to show.
+    func play(_ film: URL) {
+        let next = AVQueuePlayer()
+        next.isMuted = true
+        next.preventsDisplaySleepDuringVideoPlayback = false                // a wallpaper shouldn't keep the screen awake
+        let layer = AVPlayerLayer(player: next)
+        layer.videoGravity = .resizeAspectFill
+        layer.frame = room.bounds
+        player?.pause()
+        before?.removeFromSuperlayer()
+        before = picture
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        room.addSublayer(layer)
+        CATransaction.commit()
+        loop = AVPlayerLooper(player: next, templateItem: AVPlayerItem(url: film))
+        player = next
+        picture = layer
+    }
+    var ready: Bool { picture?.isReadyForDisplay ?? true }
+    func settleIn() { before?.removeFromSuperlayer(); before = nil; backgroundColor = .black }
+    func move(_ on: Bool) { on ? player?.play() : player?.pause() }
+    func empty() {
+        backgroundColor = .clear
+        loop?.disableLooping()
+        player?.pause()
+        player?.removeAllItems()
+        for layer in [picture, before] { layer?.removeFromSuperlayer() }
+        (player, loop, picture, before) = (nil, nil, nil, nil)
+    }
+    func takeDown() { empty(); orderOut(nil); close() }
+}
+
+// MARK: - Tilde itself
+
+@MainActor
+final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
+    @Published private(set) var up: String?                                  // what's on the wall
+    @Published private(set) var held = UserDefaults.standard.bool(forKey: "held")
+    @Published private(set) var resting = false                              // Low Power Mode is on, so nothing moves
+    @Published private(set) var login = false
+    @Published private(set) var poster: NSImage?                             // a still of your own one, once there is one
+    @Published private(set) var takes = 0                                    // goes up when your own one changes, so the preview starts over
+    @Published private(set) var trouble: String?
+    @Published private(set) var open = false
+    @Published var look: String?                                             // what you're pointing at
+    @Published var catching = false                                          // a video is being held over the menu
+    let settled = Bundle.main.bundlePath.contains("/Applications/")          // opening at login only works from there
+
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let memory = UserDefaults.standard, still = Still()
+    private var walls: [Wall] = []
+    private var film: URL?
+    private var job: Task<Void, Never>?
+    private var asleep = false
+    private var outside: Any?
+    private var closed = Date.distantPast
+    private lazy var panel: Panel = makePanel()
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        if let button = item.button {
+            button.image = Look.mark
+            button.toolTip = "tilde"
+            button.setAccessibilityLabel("tilde")
+            button.target = self
+            button.action = #selector(tap)
+            let door = Door(frame: button.bounds)                            // lets you drop a video straight on the ~
+            door.tilde = self
+            door.autoresizingMask = [.width, .height]
+            button.addSubview(door)
+        }
+        let here = NotificationCenter.default, system = NSWorkspace.shared.notificationCenter
+        here.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        here.addObserver(self, selector: #selector(settle), name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        here.addObserver(self, selector: #selector(powerChanged), name: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil)
+        system.addObserver(self, selector: #selector(arrived), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] { system.addObserver(self, selector: #selector(dozed), name: name, object: nil) }
+        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] { system.addObserver(self, selector: #selector(woke), name: name, object: nil) }
+
+        Store.sweep()
+        if Store.yourFilm != nil { poster = NSImage(contentsOf: Store.yourPoster) ?? Look.mark }
+        if job != nil { return }                                             // it was opened with a video, which is already on its way
+        let known = Set(Store.pieces.map(\.slug) + (Store.yourFilm == nil ? [] : [Store.yours]))
+        if let last = memory.string(forKey: "hung"), known.contains(last) { hang(last, again: true) } else {
+            Task { @MainActor in                                             // first time: show the menu, so it's clear where it lives
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                self.openMenu()
+            }
+        }
+    }
+    // Opening a video with tilde hangs it, and opening the app again opens the menu
+    func application(_ application: NSApplication, open urls: [URL]) { if let first = urls.first { hangYours(first) } }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { openMenu(); return false }
+
+    // MARK: hanging
+
+    /// `again` is for when tilde opens and puts up what you had: it stays held if it was held, and macOS's wallpaper is only touched where it has to be.
+    func hang(_ slug: String, again: Bool = false) { bring(slug, again) { try await Store.find(slug) } }
+    func hangYours(_ url: URL) { bring(Store.yours, false) { try await Store.adopt(url) } }
+
+    private func bring(_ slug: String, _ again: Bool, _ find: @escaping @Sendable () async throws -> URL) {
+        job?.cancel()
+        trouble = nil
+        job = Task { [weak self] in
+            do {
+                let found = try await find()
+                guard let self, !Task.isCancelled else { return }
+                if slug == Store.yours { self.poster = NSImage(contentsOf: Store.yourPoster) ?? Look.mark; self.takes += 1 }
+                self.film = found
+                self.up = slug
+                self.memory.set(slug, forKey: "hung")
+                if !again { self.hold(false) }
+                await self.blink { self.walls.forEach { $0.play(found) } }
+                if let under = await Store.still(found, slug), !Task.isCancelled { await self.still.put(under, fresh: !again) }
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.trouble = error.localizedDescription.lowercased()
+                if !self.open { self.openMenu(keep: true) }
+            }
+        }
+    }
+    func takeDown() {
+        job?.cancel()
+        (up, look, film, trouble) = (nil, nil, nil, nil)
+        memory.removeObject(forKey: "hung")
+        hold(false)
+        job = Task { [weak self] in
+            guard let self else { return }
+            await self.blink {                                               // your old wallpaper goes back while the eyes are shut
+                self.walls.forEach { $0.empty() }
+                if await !self.still.putBack() { self.trouble = "pick your old one again in settings" }
+            }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            self.walls.forEach { $0.takeDown() }
+            self.walls = []
+        }
+    }
+
+    /// Eyes shut, change what's there, eyes open once it has something to show. With Reduce Motion on, it just changes.
+    private func blink(_ change: () async -> Void) async {
+        fit()
+        let eyes = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if eyes {
+            walls.forEach { $0.lids(shut: true, over: 0.13) }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            if Task.isCancelled { return }                                   // something newer is coming, and it will open them
+        }
+        await change()
+        settle()
+        for _ in 0..<60 where !walls.allSatisfy({ $0.ready }) { try? await Task.sleep(nanoseconds: 25_000_000) }
+        if Task.isCancelled { return }
+        if film != nil { walls.forEach { $0.settleIn() } }
+        if eyes { walls.forEach { $0.lids(shut: false, over: 0.26) } }
+    }
+
+    /// One wall per screen. Does nothing if they already match.
+    private func fit() {
+        let screens = NSScreen.screens
+        if walls.map({ $0.frame }) == screens.map({ $0.frame }) { return }
+        walls.forEach { $0.takeDown() }
+        walls = screens.map { screen in let wall = Wall(on: screen); wall.orderFrontRegardless(); return wall }
+    }
+    @objc private func arrived() { Task { @MainActor in await self.still.arrived() } }
+    @objc private func screensChanged() {
+        arrived()
+        guard let film, walls.map({ $0.frame }) != NSScreen.screens.map({ $0.frame }) else { return }
+        fit()
+        walls.forEach { $0.play(film) }
+        settle()
+    }
+
+    /// Nothing moves unless somebody could be looking: not when it's covered, asleep, held still, or the battery is being saved.
+    @objc private func settle() {
+        resting = ProcessInfo.processInfo.isLowPowerModeEnabled
+        for wall in walls { wall.move(!held && !asleep && !resting && wall.occlusionState.contains(.visible)) }
+    }
+    /// macOS can send this one from a background thread, so hop to the main one first.
+    @objc private nonisolated func powerChanged() { Task { @MainActor in self.settle() } }
+    @objc private func dozed() { asleep = true; settle() }
+    @objc private func woke() { asleep = false; settle() }
+
+    func hold(_ still: Bool) { held = still; memory.set(still, forKey: "held"); settle() }
+    func atLogin(_ on: Bool) {
+        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { trouble = "your mac said no. look in system settings, login items" }
+        login = SMAppService.mainApp.status == .enabled
+    }
+    /// Your old wallpaper goes back first. When the Mac shuts down instead, the still stays, because tilde may be back in a minute.
+    func quit() { closeMenu(); job?.cancel(); Task { @MainActor in _ = await self.still.putBack(); NSApp.terminate(nil) } }
+
+    // MARK: the menu
+
+    @objc func tap() { if open { closeMenu() } else if Date().timeIntervalSince(closed) > 0.25 { openMenu() } }
+
+    func openMenu(keep: Bool = false) {
+        guard let home = item.button?.window, let screen = home.screen ?? NSScreen.main else { return }
+        if !keep { trouble = nil }
+        look = nil
+        login = SMAppService.mainApp.status == .enabled
+        resting = ProcessInfo.processInfo.isLowPowerModeEnabled
+        let size = panel.frame.size, edge = screen.frame
+        panel.setFrameOrigin(NSPoint(x: min(max(home.frame.midX - size.width / 2, edge.minX + 8), edge.maxX - size.width - 8), y: home.frame.minY - size.height - 6))
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        item.button?.highlight(true)
+        open = true
+        if outside == nil { outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self else { return }
+            Task { @MainActor in self.closeMenu() }
+        } }
+    }
+    func closeMenu() {
+        guard open else { return }
+        if let outside { NSEvent.removeMonitor(outside) }
+        outside = nil
+        (open, catching, look) = (false, false, nil)
+        closed = Date()
+        panel.orderOut(nil)
+        item.button?.highlight(false)
+    }
+    private func makePanel() -> Panel {
+        let host = Host(rootView: MenuView(tilde: self)), size = host.fittingSize
+        let panel = Panel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .popUpMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.leave = { [weak self] in self?.closeMenu() }
+        let zone = Dropzone(frame: NSRect(origin: .zero, size: size))
+        zone.tilde = self
+        host.frame = zone.bounds
+        host.autoresizingMask = [.width, .height]
+        zone.addSubview(host)
+        panel.contentView = zone
+        return panel
+    }
+    func choose() {
+        closeMenu()
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie]
+        picker.allowsMultipleSelection = false
+        picker.prompt = "hang it"
+        picker.message = "pick a video to hang on your wall"
+        NSApp.activate(ignoringOtherApps: true)
+        if picker.runModal() == .OK, let url = picker.url { hangYours(url) }
+    }
+
+    /// `Tilde --draw`: prints pictures of the menu, so its look can be checked without opening it.
+    func draw() {
+        panel.setFrameOrigin(NSPoint(x: -9000, y: -9000))
+        panel.orderFrontRegardless()
+        for state in ["empty", "up", "pointing", "yours"] {
+            switch state {
+            case "up": up = "quicksilver"
+            case "pointing": look = "dead-stare"
+            case "yours": (look, up, poster, held, trouble) = (nil, "lantern-boat", NSImage(contentsOf: Store.part("drift", "poster.jpg")), true, Trouble.notAVideo.errorDescription)
+            default: up = nil
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+            guard let view = panel.contentView, let shot = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: shot)
+            if let png = shot.representation(using: .png, properties: [:]) { print("PICTURE \(state) \(png.base64EncodedString())") }
+        }
+    }
+}
+
+// MARK: - Windows that behave like a menu
+
+final class Panel: NSPanel {
+    var leave: (@MainActor () -> Void)?
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { leave?() }               // the esc key
+    override func resignKey() { super.resignKey(); leave?() }
+}
+/// The first click counts, even when another app is in front.
+final class Host: NSHostingView<MenuView> { override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true } }
+
+/// Takes a video dragged from anywhere.
+class Dropzone: NSView {
+    weak var tilde: Tilde?
+    override init(frame: NSRect) { super.init(frame: frame); registerForDraggedTypes([.fileURL]) }
+    required init?(coder: NSCoder) { fatalError("not used") }
+    private func film(_ drag: NSDraggingInfo) -> URL? {
+        let rule: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: [UTType.mpeg4Movie.identifier, UTType.quickTimeMovie.identifier]]
+        return drag.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: rule)?.first as? URL
+    }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard film(sender) != nil else { return [] }
+        tilde?.catching = true
+        return .copy
+    }
+    override func draggingExited(_ sender: NSDraggingInfo?) { tilde?.catching = false }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        tilde?.catching = false
+        guard let url = film(sender) else { return false }
+        tilde?.hangYours(url)
+        return true
+    }
+}
+/// The ~ in the menu bar. Hold a video over it and the menu opens to catch it.
+final class Door: Dropzone {
+    override func mouseDown(with event: NSEvent) { tilde?.tap() }
+    override func rightMouseDown(with event: NSEvent) { tilde?.tap() }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let answer = super.draggingEntered(sender)
+        if answer != [], let tilde, !tilde.open { tilde.openMenu(); tilde.catching = true }
+        return answer
+    }
+}
+
+@main
+struct Main {
+    @MainActor static let tilde = Tilde()                                    // NSApplication doesn't keep its delegate alive, so this does
+    @MainActor static func main() {
+        Look.loadFonts()
+        if CommandLine.arguments.contains("--check") { exit(Store.check() ? 0 : 1) }
+        let app = NSApplication.shared
+        if CommandLine.arguments.contains("--desktops") { Still().report(); exit(0) }
+        if CommandLine.arguments.contains("--draw") { tilde.draw(); exit(0) }
+        app.setActivationPolicy(.accessory)
+        app.delegate = tilde
+        app.run()
+    }
+}

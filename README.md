@@ -1,10 +1,11 @@
 # Tilde
 
-Free live wallpapers for Mac, drawn entirely in letters, and a maker that turns your own picture into one. Live at https://tilde-wallpapers.tilde-live.workers.dev/
+Free live wallpapers for Mac, drawn entirely in letters, in a menu bar app, and a web page that turns your own picture into one. Live at https://tilde-wallpapers.tilde-live.workers.dev/
 
-- **Eight scenes**, 3456 × 2234 MP4, all free.
-- **Snap your own** turns a visitor's own picture into a wallpaper, in the browser. Pictures are never uploaded.
-- **Not on a Mac?** You can save any scene, or your own picture, as a still.
+- **The Mac app** lives in your menu bar and hangs one of eight scenes behind your desktop icons. It can't go online. The code is in [mac](mac), and GitHub builds the download from it.
+- **Snap your own** turns a visitor's own picture into a wallpaper, in the browser. Pictures are never uploaded. Drop the result on the app and it hangs that too.
+
+Everything is free, with no account and nothing to follow.
 
 It's also a security exercise: a small real site, hardened on purpose, so it can be tested and written about.
 
@@ -28,8 +29,9 @@ You need [Node](https://nodejs.org) 22 or newer.
 ```sh
 npm install
 npm run dev            # the real Worker and headers, on your own machine
-npm test               # 38 checks, a few seconds
-npm run test:browser   # the whole site in Chrome, about three minutes
+npm test               # 41 checks, a few seconds
+npm run test:browser   # the whole site in Chrome, about five minutes
+bash mac/build.sh      # the Mac app, on a Mac
 ```
 
 To check the live site from outside, the way an attacker would: `python3 tests/abuse_checks.py`
@@ -47,7 +49,8 @@ If Wrangler says the Worker was last changed in the dashboard, that's the old dr
 
 | To do this | Do this |
 | --- | --- |
-| Swap or add a download | Put it in `public/wallpapers` or `public/stills`, then `npm run manifest` to redo the checksums |
+| Release a new version of the app | [mac/README.md](mac/README.md#releasing-a-new-version) |
+| Swap a scene | Change its folder in `mac/shelf` and its line in `mac/shelf/list.json`, then its previews in `public/previews`. `npm test` says if they disagree |
 | Change the drawing engine | Edit `engine/engine.js`, then `npm run build` |
 | Change where security reports go | `npm run set-repo -- owner/repo`. That repo has to be public, with private vulnerability reporting on |
 | See what's being blocked | Cloudflare dashboard, Workers, tilde-wallpapers, Observability. Or `npx wrangler tail` |
@@ -62,6 +65,8 @@ Every save already goes through one function, `authorize` in `public/js/exports.
 ## What's here
 
 ```
+mac/             the Mac app: two Swift files, the eight wallpapers, and the script that builds it
+.github/         builds and signs a release of the app when a version is tagged
 public/          everything visitors can fetch
   _headers       security headers, applied by Cloudflare
   js/guard.js    checks a picture before the browser opens it
@@ -72,12 +77,13 @@ public/          everything visitors can fetch
   js/dust.js     the ones and zeros that pour out of an open icon
   js/crop.js     the crop frame, always the shape of the visitor's screen
   js/maker.js    "Snap your own"
+  js/setup.js    the app's menu, working on a desktop drawn on the page
   js/exports.js  the one gate for exports
   js/report.js   sends one word when something fails
   js/bits.js     built from engine/
 src/worker.js    the only code that runs on the server: POST /api/report
 engine/          the picture engine, and the libraries it bundles
-scripts/         checksums, build, set-repo
+scripts/         build, set-repo
 test/            unit tests, browser tests, test pictures
 tests/           abuse_checks.py, which runs against the live site, and make_fixtures.py, which makes hostile pictures to try by hand
 wrangler.static.jsonc   the site with no code behind it, for emergencies (see RUNBOOK.md)
@@ -85,4 +91,4 @@ wrangler.static.jsonc   the site with no code behind it, for emergencies (see RU
 
 ## Licences
 
-No licence has been chosen for Tilde's own code and scenes yet, so all rights are reserved. mp4-muxer is MIT (`engine/mp4-muxer.LICENSE`). Geist and JetBrains Mono are under the SIL Open Font License (`public/fonts/LICENSES.txt`). Walk Home is made from a photo by David Werbrouck on Unsplash. The hand is made from the MakeHuman base mesh, which is CC0 (`public/models/LICENSE.txt`).
+No licence has been chosen for Tilde's own code and scenes yet, so all rights are reserved. mp4-muxer is MIT (`engine/mp4-muxer.LICENSE`). Geist, Science Gothic and JetBrains Mono are under the SIL Open Font License (`public/fonts/LICENSES.txt`). Walk Home is made from a photo by David Werbrouck on Unsplash. The hand is made from the MakeHuman base mesh, which is CC0 (`public/models/LICENSE.txt`).

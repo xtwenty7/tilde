@@ -12,7 +12,8 @@ FAIR GAME
 - Getting past the checks on pictures in "Snap your own"
 - Getting anything into our logs that isn't on our own list of reasons
 - Getting script or markup to run on the page
-- Making a download differ from its published checksum
+- The Mac app: getting out of its sandbox, or getting it online
+- Getting a changed tilde.dmg to pass "gh attestation verify"
 
 PLEASE DON'T
 - Flood the site. The endpoint takes 10 requests a minute from one visitor,

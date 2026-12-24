@@ -11,7 +11,6 @@
     "dev": "wrangler dev",
     "test": "node --test test/*.test.mjs",
     "test:browser": "node test/browser.mjs",
-    "manifest": "node scripts/manifest.mjs",
     "build": "node scripts/build.mjs",
     "set-repo": "node scripts/set-repo.mjs",
     "deploy": "npm test && wrangler deploy"

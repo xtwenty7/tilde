@@ -1,10 +1,4 @@
-/** Handing a finished file to the visitor, and fingerprinting it. */
-export const mb = bytes => bytes < 995_000 ? (bytes / 1e6).toFixed(1) : String(Math.round(bytes / 1e6));
-
-export async function sha256(blob) {
-  if (!crypto.subtle) return null;                                   // only on https
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, "0")).join("");
-}
+/** Handing a finished file to the visitor. */
 
 /** On a phone, open the share sheet, which is where "Save Image" lives. Anywhere else, download it. */
 export async function hand(blob, name, { share = false } = {}) {

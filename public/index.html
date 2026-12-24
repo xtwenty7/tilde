@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>tilde live wallpapers</title>
-<meta name="description" content="eight moving night scenes for your mac, drawn entirely in letters. free, no sign-up.">
+<meta name="description" content="eight moving night scenes for your mac, drawn entirely in letters. or snap your own from a photo. free, no sign-up.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="tilde: live wallpapers made of letters">
-<meta property="og:description" content="eight moving night scenes for your mac, drawn entirely in letters. free, no sign-up.">
+<meta property="og:description" content="eight moving night scenes for your mac, drawn entirely in letters. or snap your own from a photo. free, no sign-up.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tilde-wallpapers.tilde-live.workers.dev/">
 <meta property="og:image" content="https://tilde-wallpapers.tilde-live.workers.dev/previews/share.jpg">
@@ -36,11 +36,10 @@
   <div class="menu" id="picks">
     <div class="copy"><h1>Typed <span>after dark</span></h1>
       <p class="onmac">Eight free live wallpapers for your Mac. <span class="point">Point at an icon.</span></p>
-      <p class="nomac">Eight night scenes that move on a Mac. On this <span data-device>device</span>, pick one to keep it as a still.</p>
-      <a class="get" id="own" href="#make">Snap your own</a></div>
+      <p class="nomac">Eight live wallpapers that hang on a Mac. On this <span data-device>device</span> you can look around, or snap your own.</p>
+      <div class="ways"><a class="get onmac" id="take" href="https://github.com/xtwenty7/tilde/releases/latest/download/tilde.dmg" rel="noopener noreferrer">Get tilde</a><a class="get two" id="own" href="#make">Snap your own</a></div></div>
     <ul class="tiles" id="list"></ul>
-    <noscript><p>This page needs JavaScript to show the scenes. Without it, these links still download them:
-      <a href="wallpapers/walk-home.mp4" download>Walk Home</a>, <a href="wallpapers/night-train.mp4" download>Night Train</a>, <a href="wallpapers/one-window.mp4" download>One Window</a>, <a href="wallpapers/drift.mp4" download>Drift</a>, <a href="wallpapers/lantern-boat.mp4" download>Lantern Boat</a>, <a href="wallpapers/quicksilver.mp4" download>Quicksilver</a>, <a href="wallpapers/every-sea.mp4" download>Every Sea</a>, <a href="wallpapers/dead-stare.mp4" download>Dead Stare</a>.</p></noscript>
+    <noscript><p>This page needs JavaScript to show the scenes. Without it, you can still <a href="https://github.com/xtwenty7/tilde/releases/latest/download/tilde.dmg" rel="noopener noreferrer">download tilde for Mac</a>.</p></noscript>
   </div>
   <div class="menu" id="maker" hidden>
     <div class="lead"><h2 id="mtitle">Snap your own</h2><button class="back" id="back" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>Back to the wall</button><p id="tell"></p></div>
@@ -70,6 +69,46 @@
 </section>
 
 </main>
+
+<section class="how" id="how">
+  <div class="top"><h2>It lives behind the ~</h2><p>This one works. <span class="mouse">Point at a tile to look, click to hang it.</span><span class="finger">Tap a tile to hang it.</span></p></div>
+
+  <div class="away nomac"><h3>You're not on a Mac right now</h3>
+    <p>Tilde is a Mac app, so there's nothing to install on this <span data-device>device</span>. Send yourself the page and open it on your Mac.</p>
+    <button class="get" id="send" type="button">Send this page to your Mac</button><p class="note" id="sent" role="status"></p></div>
+
+  <div class="screen" id="screen"><video id="desk" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/quicksilver.webp" aria-label="A Mac desktop with a moving wallpaper"></video>
+    <div class="lids" aria-hidden="true"><i></i><i></i></div>
+    <div class="mbar" aria-hidden="true"><i></i><b>Finder</b><span>File</span><span>Edit</span><span>View</span><em><svg width="20" height="20" viewBox="3 3 26 26"><path d="M7.8 18.6c1.7-5 5.1-5.6 8.2-2.6s6.5 2.4 8.2-2.6" stroke-width="3.1"/></svg></em><span id="clock">9:41</span></div>
+    <div class="pane" role="group" aria-label="Tilde's menu. It works, on the desktop drawn here">
+      <div class="peek"><img id="peek" src="previews/peek-quicksilver.webp" width="744" height="468" alt=""><p aria-live="polite"><b id="pname">Quicksilver</b><span id="pstate">On your wall</span></p></div>
+      <ul class="eight" id="eight"></ul>
+      <a class="yours" href="#make"><i><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></i><span><b>Hang your own</b><small>Made one on the site? Drop it on the ~</small></span></a>
+      <div class="feet"><p aria-hidden="true">There when I log in<i></i></p><div><button id="phold" type="button"></button><button id="pdown" type="button">Take it down</button><span aria-hidden="true">Quit</span></div></div>
+    </div></div>
+
+  <ol class="steps onmac" id="steps">
+    <li><svg class="pic" viewBox="0 0 360 168" aria-hidden="true"><rect class="win" x="40.5" y="16.5" width="279" height="136" rx="12"/><path class="hair" d="M40.5 40.5h279"/><circle class="dot" cx="55" cy="28.5" r="3.5"/><circle class="dot" cx="67" cy="28.5" r="3.5"/><circle class="dot" cx="79" cy="28.5" r="3.5"/><rect class="chip" x="84" y="66" width="54" height="54" rx="15"/><path class="bold" d="M96 97.5c2.6-7.6 7.8-8.5 12.5-4s9.9 3.7 12.5-4"/><path class="go" d="M156 93h40m-8-8 8 8-8 8"/><path class="lit" d="M218 74a5 5 0 0 1 5-5h14l6 7h25a5 5 0 0 1 5 5v33a5 5 0 0 1-5 5h-45a5 5 0 0 1-5-5z"/><text x="111" y="139">tilde</text><text x="245.5" y="139">applications</text></svg>
+      <b class="n">1</b><h3>Drag it in</h3><p>Press <a href="https://github.com/xtwenty7/tilde/releases/latest/download/tilde.dmg" rel="noopener noreferrer">get tilde</a> and open the file. Drag tilde onto the Applications folder, then open it from there.</p></li>
+    <li><svg class="pic" viewBox="0 0 360 168" aria-hidden="true"><rect class="win" x="12.5" y="24.5" width="146" height="120" rx="14"/><text class="big" x="85.5" y="57">tilde not opened</text><path class="hair fat" d="M44 74h83M55 86h61"/><rect class="hit" x="28.5" y="106.5" width="52" height="24" rx="12"/><text class="on" x="54.5" y="122.5">done</text><rect class="btn" x="88.5" y="106.5" width="54" height="24" rx="12"/><text x="115.5" y="122.5">trash</text><path class="go" d="M168 84h16m-6-6 6 6-6 6"/><rect class="win" x="193.5" y="24.5" width="154" height="120" rx="14"/><text class="big" x="270.5" y="50">privacy &amp; security</text><path class="hair" d="M193.5 63.5h154"/><path class="hair fat" d="M208 82h74M208 94h50"/><rect class="hit" x="242.5" y="106.5" width="92" height="24" rx="12"/><text class="on" x="288.5" y="122.5">open anyway</text></svg>
+      <b class="n">2</b><h3>Your Mac will ask once</h3><p>It'll say it couldn't check tilde. Apple charges $99 a year for that check, and tilde is free, so we skipped it.</p>
+      <ul><li>Press <kbd>Done</kbd>.</li><li>Open System Settings, then <kbd>Privacy &amp; Security</kbd>, and scroll down.</li><li>Press <kbd>Open Anyway</kbd> and type your Mac's password.</li></ul></li>
+    <li><svg class="pic" viewBox="0 0 360 168" aria-hidden="true"><path class="win" d="M24.5 24.5h311v28h-311z"/><path class="hair fat" d="M40 38.5h22M74 38.5h16M102 38.5h16"/><rect class="hit" x="214" y="28" width="34" height="21" rx="10.5"/><path class="bold on" d="M222.5 41c1.6-4.6 4.7-5.2 7.6-2.4s6 2.2 7.6-2.4"/><path class="hair fat" d="M262 38.5h12M284 38.5h36"/><rect class="win" x="171.5" y="58.5" width="120" height="92" rx="13"/><rect class="chip" x="180.5" y="67.5" width="102" height="36" rx="8"/><rect class="chip" x="181" y="112" width="19" height="19" rx="5.5"/><rect class="hit" x="208" y="112" width="19" height="19" rx="5.5"/><rect class="chip" x="235" y="112" width="19" height="19" rx="5.5"/><rect class="chip" x="262" y="112" width="19" height="19" rx="5.5"/><path class="lit" d="M221 125.5v17l4.3-3.9 3 6.4 3.1-1.5-3-6.2 5.8-.6z"/></svg>
+      <b class="n">3</b><h3>Click the ~</h3><p>It's at the top right of your screen. Pick one and your desktop blinks. After this, it just works.</p></li>
+  </ol>
+
+  <dl class="facts">
+    <div><dt>What it is</dt><dd>A free Mac app with the eight inside. 163 MB, for macOS 13 or later.</dd></div>
+    <div><dt>What it can't do</dt><dd>Go online, or read any file except a video you hand it. macOS holds it to that.</dd></div>
+    <div><dt>Your battery</dt><dd>It stops moving when windows cover it, when the screen sleeps and in Low Power Mode.</dd></div>
+    <div><dt>Changed your mind?</dt><dd>Quit it and your old wallpaper is back. If yours was a moving one, you'll have to pick it again in System Settings.</dd></div>
+  </dl>
+
+  <details class="sums" id="sums"><summary>Should you trust us?</summary><div>
+    <p>Only press Open Anyway for something you trust, and don't take our word for it. <a class="link" href="https://github.com/xtwenty7/tilde" rel="noopener noreferrer">All the code is public</a>. GitHub builds the app from that code and signs a note saying so. With <a class="link" href="https://cli.github.com" rel="noopener noreferrer">GitHub's command line tool</a>, you can check that your copy has one:</p>
+    <code class="cmd" id="cmd">gh attestation verify ~/Downloads/tilde.dmg -R xtwenty7/tilde</code>
+    <p>That proves your file was made from our code and nobody changed it on the way. It can't tell you the code is good. For that, read it, or ask someone who can.</p></div></details>
+</section>
 
 <section class="typed" aria-labelledby="t"><div><h2 id="t">This is not a picture</h2><p>It's a corner of One Window, typed onto the page. Drag across it and you'll select the rain, the city and the cat.</p></div><div class="city"><pre aria-hidden="true">                 <i class=l1>/                       </i><i class=l0>/                         </i><i class=l1>/                    /    /    / /</i><i class=l0>~ ~     . ~</i><i class=l1>/</i><i class=l0>.  .   .  </i><i class=l2>/</i><i class=l0>.. ~ . ~~.</i><i class=l1>/    </i><i class=l0>.. . .... .</i><i class=l2>/</i><i class=l0>~.  ~ ~.~.. ..~   .  ..   ~          </i><i class=l1>/           </i>
                                         <i class=l1>/           /                                   /   /    </i><i class=l2>/ </i><i class=l1>/        </i><i class=l0>.   </i><i class=l2>/</i><i class=l0>.     .. </i><i class=l1>/ /</i><i class=l0>~..~.~~~~. .../~...~.</i><i class=l1>/ </i><i class=l0>.</i><i class=l2>/</i><i class=l0>....~~ .  ~. ...~   . . .      </i><i class=l1>/      /     /     </i>
@@ -115,43 +154,6 @@
 <i class=l0>n  n  </i><i class=l1>|  . .              ||./   </i><i class=l0>n</i><i class=l1>.  </i><i class=l0>n </i><i class=l1>. </i><i class=l2># |</i><i class=l1>.         /         </i><i class=l2>|</i><i class=l0>.</i><i class=l1>/  | </i><i class=l0>n  n. n .n  </i><i class=l1>|  /         </i><i class=l2>| </i><i class=l1>.     </i><i class=l2>/              </i><i class=l0>/  </i><i class=l1>...    </i><i class=l2>|/       |__| </i><i class=l0>.   </i><i class=l1>|</i><i class=l0>/</i><i class=l1>/ </i><i class=l2>/ </i><i class=l1>/          .   </i><i class=l0>/</i><i class=l1>| #</i><i class=l0>. n. n  n</i><i class=l2>/</i><i class=l0>.</i><i class=l1>| | </i><i class=l0>n  n </i><i class=l1>|     </i><i class=l2>__</i>
       <i class=l1>| </i><i class=l0>n </i><i class=l1>. </i><i class=l0>n</i><i class=l1>.</i><i class=l0>/ </i><i class=l2>#   </i><i class=l0>n</i><i class=l1>. .</i><i class=l0>n</i><i class=l1>.|| /  .   .     .</i><i class=l2>|      </i><i class=l1>. . </i><i class=l2>/         | </i><i class=l1>|  |     </i><i class=l0>/     ..</i><i class=l1>|/ / </i><i class=l0>n  n  n </i><i class=l2>| </i><i class=l1>nn  </i><i class=l3>##  </i><i class=l1>nn  nn  nn  </i><i class=l3>#</i><i class=l1>/  nn  nn </i><i class=l2>|/       /  \</i><i class=l0>.n   </i><i class=l1>|//   /  .</i><i class=l0>n  </i><i class=l1>.</i><i class=l0>n/  n  </i><i class=l1>/|       </i><i class=l0>.   </i><i class=l2>/ </i><i class=l1>| |   </i><i class=l0>. .</i><i class=l1>| </i><i class=l0>n</i><i class=l1>. </i><i class=l2>/__</i></pre></div></section>
 
-<section class="how" id="how">
-  <h2>Hang it on your Mac</h2>
-
-  <div class="away nomac"><h3>You're not on a Mac right now</h3>
-    <p>These only move as a Mac desktop. On this <span data-device>device</span> you can still save any scene, or your own photo, as a still picture. For the moving version, open this page on your Mac.</p>
-    <button class="get" id="send" type="button">Send this page to your Mac</button><p class="note" id="sent" role="status"></p></div>
-
-  <div class="get-it">
-    <figure class="desk"><div class="screen"><video id="desk" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/dead-stare.webp" aria-label="A Mac desktop with a moving wallpaper behind the menu bar, a file and the Dock"></video>
-      <div class="mbar" aria-hidden="true"><i></i><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span id="clock">9:41</span></div>
-      <div class="ficon" aria-hidden="true"><i></i><span id="fname">Dead Stare - Tilde.mp4</span></div>
-      <div class="dock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-      <figcaption><span id="which">Dead Stare</span> on a desktop drawn for this page. The real one keeps moving behind your windows too.</figcaption></figure>
-    <div><h3>What you download</h3>
-      <dl class="facts">
-        <div><dt>File</dt><dd>One MP4 video with no sound (H.264). It isn't an app or an installer, and it can't run anything.</dd></div>
-        <div><dt>Picture</dt><dd>3456 × 2234 at 12 frames a second. That's a 16-inch MacBook Pro screen exactly, and it fills other screens.</dd></div>
-        <div><dt>Loop</dt><dd>24 to 60 seconds, with no visible jump.</dd></div>
-        <div><dt>Weight</dt><dd id="weight">9 to 24 MB each.</dd></div>
-        <div><dt>You'll need</dt><dd>macOS 11 or later and a free wallpaper app, because macOS can't use your own video as a wallpaper by itself.</dd></div>
-      </dl></div>
-  </div>
-
-  <ol class="steps">
-    <li><b class="n">1</b><h3>Take one home</h3><p>Point at an icon at the top of the page and press <kbd>Take it home</kbd>. It lands in your Downloads folder with a name like <kbd>Dead Stare - Tilde.mp4</kbd>. Open it once if you want to see it play.</p></li>
-    <li><b class="n">2</b><h3>Get the free player</h3><p>Install <a href="https://apps.apple.com/us/app/wallpaper-play/id1638457121?mt=12" rel="noopener noreferrer">Wallpaper Play</a> from the Mac App Store. It's free, and made by someone else.</p><p>Already have <a href="https://www.wallper.app/" rel="noopener noreferrer">Wallper</a>? That works too: press <kbd>Publish Wallpaper</kbd>, then <kbd>Keep on this Mac</kbd> so it stays private.</p></li>
-    <li><b class="n">3</b><h3>Hang it</h3><p>In Wallpaper Play, open <kbd>Video</kbd> and press <kbd>Select Video</kbd>. Choose your download, keep it on <kbd>Aspect Fill</kbd>, then press <kbd>Set Wallpaper</kbd>.</p><p>To have it back after a restart, open <kbd>Preference</kbd> and turn on <kbd>Launch this application at login</kbd>.</p></li>
-  </ol>
-  <p class="undo">To take it off, click the app's icon in the menu bar and choose <kbd>Quit</kbd>. Your old wallpaper is still underneath. Wallpaper Play keeps its own copy of the video, so you can delete the download once it's set.</p>
-
-  <details class="sums" id="sums"><summary>Check your download (SHA-256)</summary><div>
-    <p>A checksum is a fingerprint of a file. If yours matches the one below, the file reached you whole and unchanged. In Terminal, run this with your file's name:</p>
-    <code class="cmd" id="cmd">shasum -a 256 ~/Downloads/"Dead Stare - Tilde.mp4"</code>
-    <p>These come from the same site as the files, so they catch a broken or altered download, not a break-in here. The full list, stills included, is in <a href="SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
-    <ul class="list" id="prints"></ul></div></details>
-
-  <footer class="small"><p>Free for your own Mac. Please don't resell them or post them as yours. What you make from your own picture is yours.</p><p>Your pictures stay on your device. If one can't be opened, the page counts the reason as a single word, such as file_too_large, and never the picture, its name or anything you type.</p><p>Original scenes, drawn by code and made with Claude. Walk Home is made from a photo by David Werbrouck on Unsplash.</p></footer>
-</section>
+<footer class="small"><p>Free for your own Mac. Please don't resell them or post them as yours. What you make from your own picture is yours.</p><p>Your pictures stay on your device. If one can't be opened, the page counts the reason as a single word, such as file_too_large, and never the picture, its name or anything you type.</p><p>Original scenes, drawn by code and made with Claude. Walk Home is made from a photo by David Werbrouck on Unsplash.</p></footer>
 </body>
 </html>
