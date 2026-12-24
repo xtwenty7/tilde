@@ -41,10 +41,10 @@ echo "tilde.dmg  $(du -h build/tilde.dmg | cut -f1 | tr -d ' ')  sha256 $(shasum
 if [ "${1:-}" = install ]; then
   pkill -x Tilde 2>/dev/null && sleep 1 || true
   rm -rf /Applications/tilde.app
-  cp -R "$APP" /Applications/
+  mv "$APP" /Applications/                      # moved, not copied: a second tilde lying around is confusing to get rid of
   open /Applications/tilde.app
   echo "Installed and opened. Look for the ~ at the top of your screen."
-  sleep 6; echo "What macOS has on each desktop now:"; "$BIN" --desktops || true
+  sleep 6; echo "What macOS has on each desktop now:"; /Applications/tilde.app/Contents/MacOS/Tilde --desktops || true
 fi
 echo; echo "RESULT: built"
 sleep 0.3
