@@ -22,6 +22,16 @@ jobs:
           persist-credentials: false
       - name: The tag and the app have to agree on the version
         run: test "v$(plutil -extract CFBundleShortVersionString raw mac/Info.plist)" = "$GITHUB_REF_NAME"
+      - name: The code has to be on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)" in
+            identical|behind) ;;
+            *) echo "This commit isn't on main, so it doesn't get released."; exit 1 ;;
+          esac
+      - name: Check the code         # two permissions, the right eight wallpapers, no way online. It needs nothing installed
+        run: npm test
       - name: Build and test
         run: bash mac/build.sh
       - name: Sign a note saying where this file came from

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Makes ten bad videos to throw at the Mac app, and listens in case one of them gets it to call out.
+Makes thirteen bad videos to throw at the Mac app, and listens in case one of them gets it to call out.
 
     python3 tests/make_videos.py            makes them in tests/fixtures/videos
     python3 tests/make_videos.py --try      makes them, opens each one with tilde, and says what happened. About a minute, on a Mac
@@ -65,6 +65,33 @@ def giant_entry(v):
     return v[:8 + 32] + struct.pack(">HH", 30000, 30000) + v[8 + 36:]
 
 
+def swap_contents(boxes, new):                 # a new contents page at the end, and a blank where the old one was, so the pictures stay where it says they are
+    blank = [b"free", bytes(len(write([b for b in boxes if b[0] == b"moov"])) - 8)]
+    return [blank if b[0] == b"moov" else b for b in boxes] + [[b"moov", new]]
+
+
+def second_giant(boxes):                       # a small picture in front, and a giant one behind it
+    moov = next(v for n, v in boxes if n == b"moov")
+    first = next(t for t in moov if t[0] == b"trak")
+    behind = change(change([first], b"tkhd", lambda v: giant(v[:12] + struct.pack(">I", 99) + v[16:])), b"stsd", giant_entry)
+    return swap_contents(boxes, moov + behind)
+
+
+def stretched(v):                              # small, but it asks to be shown forty times bigger. The nine numbers before the size say how it's turned
+    return v[:-44] + struct.pack(">9i", 40 << 16, 0, 0, 0, 40 << 16, 0, 0, 0, 1 << 30) + v[-8:]
+
+
+def no_length(boxes):                          # every frame lasts no time at all
+    def still(v):
+        many = struct.unpack(">I", v[4:8])[0]
+        return v[:8] + b"".join(v[8 + n * 8:12 + n * 8] + bytes(4) for n in range(many))
+    boxes = change(boxes, b"stts", still)
+    boxes = change(boxes, b"tkhd", lambda v: v[:20] + bytes(4) + v[24:])
+    boxes = change(change(boxes, b"mdhd", lambda v: v[:16] + bytes(4) + v[20:]), b"mvhd", lambda v: v[:16] + bytes(4) + v[20:])
+    moov = next(v for n, v in boxes if n == b"moov")
+    return swap_contents(boxes, [[n, [b for b in v if b[0] != b"edts"]] if n == b"trak" else [n, v] for n, v in moov])
+
+
 def elsewhere(target):                         # "the pictures aren't in this file, they're over there"
     entry = b"\x00\x00\x00\x00" + target.encode() + b"\x00"
     return lambda v: struct.pack(">II", 0, 1) + struct.pack(">I4s", len(entry) + 8, b"url ") + entry
@@ -92,6 +119,9 @@ def make():
         "08 points at your files.mov": write(change(boxes, b"dref", elsewhere("file:///etc/hosts"))),
         "09 a playlist in disguise.mp4": f"#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\n{TRAP}\n#EXT-X-ENDLIST\n".encode(),
         "10 noise.mp4": real[:32] + noise,
+        "11 a giant behind a small one.mp4": write(second_giant(boxes)),
+        "12 asks to be stretched.mp4": write(change(boxes, b"tkhd", stretched)),
+        "13 no length.mp4": write(no_length(boxes)),
     }
     OUT.mkdir(parents=True, exist_ok=True)
     for name, data in films.items():
@@ -160,8 +190,8 @@ def attack(then, save):
             wrong.append("TILDE WENT DOWN")
         if len(caught) > calls:
             wrong.append("SOMETHING CALLED OUT")
-        if up and film.name.startswith("03"):
-            wrong.append("TOO BIG, BUT IT WENT UP")
+        if up and film.name[:2] in {"03", "11", "12", "13"}:
+            wrong.append("IT SHOULDN'T HAVE GONE UP")
         bad += bool(wrong)
         tell(f"  {'FAIL' if wrong else 'PASS'}  {film.name:<44} {'its picture went up' if up else 'nothing went up'}{'.  ' + ', '.join(wrong) if wrong else ''}")
         if not now:

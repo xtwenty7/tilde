@@ -244,7 +244,7 @@ struct Peephole: NSViewRepresentable {
 
 final class Peep: NSView {
     private var player: AVQueuePlayer?, loop: AVPlayerLooper?, picture: AVPlayerLayer?
-    private var slug: String?, take = 0, moving = false, wait: Task<Void, Never>?
+    private var slug: String?, take = 0, moving = false, wait: Task<Void, Never>?, calm: Task<Void, Never>?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -277,6 +277,13 @@ final class Peep: NSView {
     }
     private func start() {
         guard let slug, let film = slug == Store.yours ? Store.yourFilm : Store.part(slug, "preview.mp4") else { return }
+        if slug == Store.yours {                                             // a stranger's video. If this is what brings tilde down, it should know next time
+            UserDefaults.standard.set(true, forKey: "peeking")
+            calm = Task {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if !Task.isCancelled { UserDefaults.standard.removeObject(forKey: "peeking") }
+            }
+        }
         let next = AVQueuePlayer()
         next.isMuted = true
         next.preventsDisplaySleepDuringVideoPlayback = false
@@ -291,6 +298,8 @@ final class Peep: NSView {
     private func stop() {
         wait?.cancel()
         wait = nil
+        if let calm { calm.cancel(); UserDefaults.standard.removeObject(forKey: "peeking") }
+        calm = nil
         loop?.disableLooping()
         player?.pause()
         picture?.removeFromSuperlayer()

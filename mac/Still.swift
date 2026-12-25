@@ -142,6 +142,7 @@ final class Still {
             for desktop in left {
                 var new = config(desktop)
                 let full = Still.full(path(desktop))
+                guard full.count > 1 else { continue }                       // never hand these calls an empty path. There's no telling what they'd do with it
                 new["ImageFilePath"] = slash ? full : String(full.dropFirst())
                 backstage.write(desktop.screen, new as CFDictionary, 0, 0, desktop.space as CFString)
             }
@@ -153,6 +154,7 @@ final class Still {
 
     /// macOS writes the same path in several ways: as a file: address, from ~, from /~, or without its first slash. This gives the whole path every time.
     private static func full(_ path: String) -> String {
+        if path.isEmpty { return "" }
         if path.hasPrefix("file:"), let url = URL(string: path) { return url.path }
         let short = path.hasPrefix("/~") ? String(path.dropFirst()) : path
         if short.hasPrefix("~/"), let home = getpwuid(getuid())?.pointee.pw_dir { return String(cString: home) + short.dropFirst() }  // the real home, not the sandbox's
