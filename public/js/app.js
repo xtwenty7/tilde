@@ -1,22 +1,21 @@
-/** The page itself: the picture in the middle, the eight icons floating around it, and which view is open. */
+/** The page itself: the scene, the eight wallpapers behind it, and which view is open. */
 import { $, el, fill, icon } from "./dom.js";
 import { isMac, device, awake, onAwake } from "./env.js";
 import { SCENES, HOME, find } from "./scenes.js";
 import { Maker } from "./maker.js";
 import { setup, desk } from "./setup.js";
-import { dust } from "./dust.js";
 import { Hero } from "./hero.js";
 
 const stage = $("stage"), plate = $("plate"), still = $("still"), film = $("film"), sharp = $("sharp"), grand = $("grand"), lens = $("lens"), picks = $("picks"), list = $("list"), motion = $("motion"), shut = $("alone");
 document.documentElement.classList.toggle("other", !isMac); document.documentElement.classList.toggle("touch", matchMedia("(hover:none)").matches);
 for (const e of document.querySelectorAll("[data-device]")) e.textContent = device;
 
-/* ---- the eight icons, each with a few words waiting behind it ---- */
-const offer = () => el("div", { className: "saves" }, el("button", { className: "get two", type: "button", onclick: () => alone(true) }, icon("expand", 18), "See it big"));
+/* ---- the eight slabs, each with a few words waiting. They're shown where the headline was ---- */
+const APP = $("take").href, offer = () => el("div", { className: "saves" }, isMac && el("a", { className: "get", href: APP, rel: "noopener noreferrer" }, "Get tilde"), el("button", { className: "get two", type: "button", onclick: () => alone(true) }, icon("expand", 18), "See it big"));
 fill(list, SCENES.map(s => el("li", {}, el("button", { className: "pick", type: "button", data: { f: s.slug }, "aria-label": s.name, "aria-expanded": "false" }, icon(s.slug, 34)), el("div", { className: "more" }, el("h2", {}, s.name), el("p", {}, s.blurb), offer()))));
 
-/* ---- the picture in the middle ---- */
-let paused = matchMedia("(prefers-reduced-motion:reduce)").matches, now, seen = true, take = 0; const rest = ms => new Promise(r => setTimeout(r, ms));
+/* ---- the wallpaper behind it all ---- */
+let paused = matchMedia("(prefers-reduced-motion:reduce)").matches, now, seen = true, take = 0, leaving = false; const rest = ms => new Promise(r => setTimeout(r, ms));
 const moving = () => !paused && seen && awake();
 /* three clips can lie on the plate, each over the last: the light one, the full one, and for "see it big" one sharp enough for the whole screen. Only the top one runs */
 const layers = [film, sharp, grand], top = () => layers.findLast(v => v.classList.contains("on")) ?? film;
@@ -41,29 +40,27 @@ const join = async (v, f, over) => {
   if (under.src && under !== v) { await next("loadedmetadata"); if (over()) return; const there = next("seeked"); under.pause(); v.currentTime = under.currentTime; await there; if (over()) return; }
   v.classList.add("on"); play();
 };
-const big = () => stage.classList.contains("alone") && !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"');
-/* the light clip first, so it moves as soon as it can. Then the full one, or the big one if the picture has the window to itself */
+const big = () => (held || stage.classList.contains("alone")) && innerWidth > 640 && !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"');
+/* the light clip first, so it moves as soon as it can. Then the full one. The big one is only for a wallpaper you've picked, not one you're passing over */
 const roll = async f => {
   const mine = ++take, over = () => mine !== take;
   if (!clips[f]?.here) {
-    if (!clips["light-" + f]?.here && !held && now !== HOME.slug) { await rest(420); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
+    if (!clips["light-" + f]?.here && !held && now !== HOME.slug) { await rest(420); while (leaving && !over()) await rest(60); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
     const u = await clip("light-" + f); if (over()) return; film.src = u; play(); if (!stage.classList.contains("alone")) { await rest(900); if (over()) return; }
   }
-  if (!big() || !film.src) await join(sharp, f, over); if (!over()) grow(f);
+  if (!sharp.src) await join(sharp, f, over); if (!over()) grow(f);
 };
 const grow = f => { const mine = take; if (big() && !grand.src && top().src) join(grand, "big-" + f, () => mine !== take); };
 
-/* Small, the lens shows the best part of the picture around its subject. Big, the picture fills the window and the subject stays in it */
+/* the picture fills the window, and its subject stays in it. On a phone it fills the top part, closer in */
 const frame = () => {
-  if (now === "make") return maker.fit();
-  const big = stage.classList.contains("alone"), s = find(now) ?? HOME; lens.classList.toggle("wide", s === HOME);
-  const W = lens.clientWidth, H = lens.clientHeight, [x, y, part] = big ? [s.lens[0], .5, 1] : s.lens, k = Math.max(H / 2234 / part, big ? W / 3456 : 0), w = k * 3456, h = k * 2234, keep = (v, box, full) => big ? Math.min(0, Math.max(box - full, v)) : v;
+  if (now === "make") return maker.fit(); const s = find(now) ?? HOME, W = lens.clientWidth, H = lens.clientHeight, [x, y, part] = s.lens, near = W < 700 && !stage.classList.contains("alone"), k = Math.max(H / 2234 / (near ? part : 1), W / 3456), w = k * 3456, h = k * 2234, keep = (v, box, full) => Math.min(0, Math.max(box - full, v));
   for (const [n, v] of [["width", w], ["height", h], ["left", keep(W / 2 - x * w, W, w)], ["top", keep(H / 2 - y * h, H, h)]]) plate.style.setProperty(n, v.toFixed(1) + "px");
 };
 
-/* the hand and its ring. If this browser can't draw it, the icons float around the old picture instead */
+/* the hand and its ring. If this browser can't draw it, there's a wallpaper there instead, and a row of flat slabs */
 let ringed = true; stage.classList.add("ringed");
-const hero = new Hero({ names: SCENES.map(s => s.slug), items: [...list.children], moving, failed: () => { ringed = false; stage.classList.remove("ringed", "lit"); for (const li of list.children) li.removeAttribute("style"); if (now === HOME.slug) show(""); } });
+const hero = new Hero({ names: SCENES.map(s => s.slug), items: [...list.children], moving, failed: () => { ringed = false; stage.classList.remove("ringed", "lit"); for (const b of list.querySelectorAll(".pick")) b.removeAttribute("style"); if (now === HOME.slug) show(""); } });
 
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 const maker = new Maker({ go: f => { route(f === "make" ? "#make" : ""); return show(f); }, open: () => now === "make", moving });
@@ -72,11 +69,11 @@ const maker = new Maker({ go: f => { route(f === "make" ? "#make" : ""); return 
 const arrive = () => {
   try { history.pushState(null, "", "#make"); } catch { } show("make"); scrollTo(0, 0);
   for (const [id, frames, delay] of [["maker", { opacity: [0, 1] }, 460], ["drop", { opacity: [0, 1] }, 560], ["view", { opacity: [0, 1] }, 560], ["room", { opacity: [0, 1] }, 560]]) $(id).animate(frames, { duration: 380, delay, easing: "ease-out", fill: "backwards" });
-  lens.parentNode.animate({ borderColor: ["#0000", "#0000", "#ffffff5c"], offset: [0, .7, 1] }, { duration: 1000 });
+  lens.parentNode.animate({ borderColor: ["#0000", "#0000", "#ffffff4d"], offset: [0, .7, 1] }, { duration: 1000 });
 };
 const snap = () => { if (!hero.snap(arrive)) location.hash = "make"; };
 /* the download starts, and the page moves to what happens next */
-$("take").addEventListener("click", () => setTimeout(() => $("steps").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }), 500));
+for (const a of document.querySelectorAll(".stage a.get[href$='.dmg']")) a.addEventListener("click", () => setTimeout(() => $("steps").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }), 500));
 if (!isMac) $("own").classList.remove("two");
 $("own").onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); snap(); };
 stage.addEventListener("click", e => { if (now === HOME.slug && !e.target.closest("a, button, .more, .copy *, .bar") && hero.on(e.clientX, e.clientY)) snap(); });
@@ -86,22 +83,23 @@ function show(f) {
   if (mine) { now = f; held = false; leave(); play(); return maker.start(); }
   const s = find(f) ?? HOME, first = !now; f = now = s.slug; if (s === HOME) held = false;
   stage.classList.toggle("open", s !== HOME); for (const b of list.querySelectorAll(".pick")) b.setAttribute("aria-expanded", b.dataset.f === f);
-  hero.open(SCENES.indexOf(s), { bring: first }); dust.open(list.querySelector("[aria-expanded=true]+.more")); leave(); if (ringed && s === HOME) return play();
+  hero.open(SCENES.indexOf(s), { bring: first }); leave(); if (ringed && s === HOME) return play();
   const reel = s.clip ?? f; for (const v of layers) { v.classList.remove("on"); v.removeAttribute("src"); v.load(); }
   fill(still, pictures[reel]); picture(reel); frame(); film.setAttribute("aria-label", s.alt); if (!first && !calm.matches) plate.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
   if (!paused) roll(reel);
 }
 const route = hash => { try { history.replaceState(null, "", hash || location.pathname); } catch { } };
 
-/* point at an icon and it stops and lets its dust out. Click, tap or press Enter and it stays open until you close it */
-let soon, held = false; const HOLD = 110, LET_GO = 260;
+/* point at a slab and the wind takes the desert: its wallpaper was behind it. Click, tap or press Enter and it stays until you close it.
+   Letting go takes a moment, so there's time to get from the slab down to its button */
+let soon, held = false; const HOLD = 130, LET_GO = 620;
 const later = (f, ms) => { clearTimeout(soon); soon = setTimeout(() => { if (now === "make" || now === (f || HOME.slug) || stage.classList.contains("alone")) return; if (held) { held = false; route(""); } show(f); }, ms); };
 const close = () => { clearTimeout(soon); held = false; route(""); show(""); };
 for (const li of list.children) {
-  li.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") later(li.firstChild.dataset.f, HOLD); });
-  li.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; clearTimeout(soon); if (!held) later("", LET_GO); });
+  li.addEventListener("pointerenter", e => { if (e.pointerType !== "mouse") return; leaving = false; later(li.firstChild.dataset.f, HOLD); });
+  li.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; clearTimeout(soon); if (!held) { leaving = true; later("", LET_GO); } });
 }
-list.addEventListener("click", e => { const b = e.target.closest(".pick"); if (!b) return; const f = b.dataset.f; clearTimeout(soon); if (now === f && held) return close(); held = true; if (now !== f) show(f); route("#" + f); desk.scene(find(f)); });
+list.addEventListener("click", e => { const b = e.target.closest(".pick"); if (!b) return; const f = b.dataset.f; clearTimeout(soon); if (now === f && held) return close(); held = true; if (now !== f) show(f); else grow(f); route("#" + f); desk.scene(find(f)); });
 document.addEventListener("click", e => { if (held && now !== "make" && !stage.classList.contains("alone") && e.target.closest(".stage") && !e.target.closest(".tiles li, .bar, a")) close(); });
 
 /* ---- the picture by itself ---- */
@@ -117,11 +115,11 @@ const label = () => fill(motion, icon(paused ? "play" : "pause", 18), paused ? "
 motion.onclick = () => { paused = !paused; label(); settle(); if (now !== "make" && !top().src) show(now); }; label();
 
 /* ---- stop drawing when nobody is looking ---- */
-const settle = () => { stage.classList.toggle("still", !moving()); play(); maker.tick(); desk.play(); dust.tick(); hero.tick(); };
+const settle = () => { stage.classList.toggle("still", !moving()); play(); maker.tick(); desk.play(); hero.tick(); };
 onAwake(settle);
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(stage);
-new ResizeObserver(() => { if (now) { frame(); hero.fit(); dust.fit(); } }).observe(lens.parentNode);
-dust.init(moving); hero.start();
+new ResizeObserver(() => { if (now) { frame(); hero.fit(); } }).observe(lens.parentNode);
+hero.start();
 
 setup({ clip: f => clip(f, true), calm: () => paused || !awake() });
 const go = () => { const h = location.hash.slice(1); if (!h || h === "make" || find(h)) { held = !!find(h); show(h); if (held) desk.scene(find(h)); } };

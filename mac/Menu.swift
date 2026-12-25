@@ -1,11 +1,11 @@
-//  The menu, drawn like the site: black, thin silver edges, one piece of bright chrome.
+//  The menu, drawn like the site: black, square, and white for whatever is up.
 
 import AppKit
 import AVFoundation
 import CoreText
 import SwiftUI
 
-// MARK: - Colours, letters and metal
+// MARK: - Colours and letters
 
 enum Look {
     static let fonts = ["TildeText-Regular", "TildeTextStrong-Regular", "TildeDisplay-Regular"]
@@ -17,16 +17,8 @@ enum Look {
     static func display(_ size: CGFloat) -> Font { .custom(fonts[2], fixedSize: size) }
 
     static func grey(_ hex: UInt32) -> Color { Color(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, opacity: 1) }
-    static let silver = grey(0xdde0e8), soft = grey(0xa6a7b0), quiet = grey(0x8b8d98), ink = grey(0x0a0b0e), warm = grey(0xe8a878)
-    static let line = Color.white.opacity(0.11), edge = Color.white.opacity(0.19)
-
-    private static func metal(_ stops: [(UInt32, CGFloat)], _ from: UnitPoint, _ to: UnitPoint) -> LinearGradient {
-        LinearGradient(stops: stops.map { Gradient.Stop(color: grey($0.0), location: $0.1) }, startPoint: from, endPoint: to)
-    }
-    static let chrome = metal([(0xffffff, 0), (0xb9bfcb, 0.14), (0x4a4d57, 0.34), (0x23252b, 0.5), (0x7d838f, 0.68), (0xeef0f5, 0.84), (0x6b707c, 1)], UnitPoint(x: 0.16, y: -0.09), UnitPoint(x: 0.84, y: 1.09))
-    static let glass = metal([(0x1d1e23, 0), (0x0b0b0d, 0.46), (0x050506, 1)], UnitPoint(x: 0.34, y: -0.09), UnitPoint(x: 0.66, y: 1.09))
-    static let steel = metal([(0xffffff, 0), (0xeceff4, 0.34), (0xc3c9d5, 0.49), (0xaab2c0, 0.51), (0xd4dae4, 0.72), (0xf4f6fa, 1)], .top, .bottom)
-    static let drawn = metal([(0xffffff, 0), (0x8d95a5, 1)], UnitPoint(x: 0.17, y: 0.08), UnitPoint(x: 0.83, y: 0.96))
+    static let soft = grey(0xa8a8a8), quiet = grey(0x8c8c8c), line = grey(0x2b2b2b), near = grey(0x262626), warm = grey(0xe8a878)
+    static let edge = Color.white.opacity(0.25)
 
     /// The ~ for the menu bar. A template, so macOS colours it to suit the bar.
     static let mark: NSImage = {
@@ -79,51 +71,50 @@ struct MenuView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            window.padding(10)
-            VStack(spacing: 16) {
+            window
+            /* eight slabs side by side, with a hair of grey between them */
+            VStack(spacing: 1) {
                 ForEach(rows.indices, id: \.self) { row in
-                    HStack(spacing: 0) {
+                    HStack(spacing: 1) {
                         ForEach(rows[row], id: \.slug) { piece in
-                            Tile(piece: piece, up: piece.slug == tilde.up, pick: { pick(piece.slug) }, point: { point(piece.slug, $0) }).frame(maxWidth: .infinity)
+                            Tile(piece: piece, up: piece.slug == tilde.up, pick: { pick(piece.slug) }, point: { point(piece.slug, $0) })
                         }
                     }
                 }
             }
-            .padding(EdgeInsets(top: 10, leading: 14, bottom: 22, trailing: 14))
-            rule
-            OwnRow(tilde: tilde, point: { point(Store.yours, $0) }).padding(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
-            rule
-            feet.padding(EdgeInsets(top: 6, leading: 24, bottom: 14, trailing: 24))
+            .padding(.vertical, 1)
+            .background(Look.line)
+            OwnRow(tilde: tilde, point: { point(Store.yours, $0) })
+            Look.line.frame(height: 1)
+            feet.padding(EdgeInsets(top: 8, leading: 22, bottom: 12, trailing: 22))
         }
         .frame(width: 392)
         .foregroundColor(.white)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Look.edge, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(Color.black)
+        .overlay(Rectangle().strokeBorder(Look.edge, lineWidth: 1).allowsHitTesting(false))
     }
 
     private func pick(_ slug: String) { if slug != tilde.up { tilde.hang(slug) } }
     private func point(_ slug: String, _ on: Bool) { if on { tilde.look = slug } else if tilde.look == slug { tilde.look = nil } }
-    private var rule: some View { Look.line.frame(height: 1).padding(.horizontal, 18) }
 
     private var window: some View {
         ZStack(alignment: .bottom) {
             Color.black
-            if let still { Image(nsImage: still).resizable().aspectRatio(contentMode: .fill).frame(width: 372, height: 234).clipped().id(shown).transition(.opacity) }
+            if let still { Image(nsImage: still).resizable().aspectRatio(contentMode: .fill).frame(width: 392, height: 246).clipped().id(shown).transition(.opacity) }
             Peephole(slug: shown, take: tilde.takes, moving: tilde.open && !tilde.resting && !(tilde.held && shown == tilde.up))
-            LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: .black.opacity(0.88), location: 0.92)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
+            LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: .black.opacity(0.85), location: 0.88), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(title).font(Look.display(23)).tracking(-0.7)
+                Text(title).font(Look.display(25)).tracking(-0.4)
                 Spacer(minLength: 0)
-                Text(status).font(Look.text(13)).foregroundColor(Look.grey(0xb9bac3))
+                Text(status).font(Look.text(13)).foregroundColor(Look.grey(0xc4c4c4))
             }
             .lineLimit(1)
-            .padding(EdgeInsets(top: 0, leading: 18, bottom: 14, trailing: 18))
+            .padding(EdgeInsets(top: 0, leading: 22, bottom: 14, trailing: 22))
         }
-        .frame(width: 372, height: 234)
+        .frame(width: 392, height: 246)
         .animation(.easeOut(duration: 0.16), value: shown)
-        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Color.white.opacity(tilde.catching ? 0.9 : 0.18), lineWidth: 1))
+        .clipped()
+        .overlay(Rectangle().strokeBorder(Color.white.opacity(tilde.catching ? 1 : 0), lineWidth: 2).allowsHitTesting(false))
         .accessibilityElement(children: .combine)
     }
 
@@ -147,33 +138,29 @@ struct MenuView: View {
             .frame(height: 40)
         }
         .font(Look.text(14.5))
-        .foregroundColor(Look.silver)
     }
 }
 
-/// One wallpaper. The one that's up is the bright one.
+/// One wallpaper. The one that's up is the white one.
 struct Tile: View {
     let piece: Piece, up: Bool, pick: () -> Void, point: (Bool) -> Void
     @State private var near = false
-    private func block(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 
     var body: some View {
         Button(action: pick) {
             ZStack {
-                block(19).fill(Look.chrome)
-                block(16).fill(up ? Look.steel : Look.glass).padding(3)
-                block(16).strokeBorder(LinearGradient(colors: [.white.opacity(up ? 1 : 0.22), .clear], startPoint: .top, endPoint: .center), lineWidth: 1).padding(3)
+                up ? Color.white : near ? Look.near : Color.black
                 if let icon = Look.icons[piece.slug] {
-                    Image(nsImage: icon).renderingMode(.template).resizable().frame(width: 30, height: 30)
-                        .foregroundStyle(up ? AnyShapeStyle(Look.ink) : AnyShapeStyle(Look.drawn))
+                    Image(nsImage: icon).renderingMode(.template).resizable().frame(width: 31, height: 31).foregroundColor(up ? Color.black : Color.white)
                 }
             }
-            .frame(width: 68, height: 68)
-            .contentShape(block(19))
+            .frame(maxWidth: .infinity)
+            .frame(height: 92)
+            .contentShape(Rectangle())
         }
         .buttonStyle(Press())
-        .offset(y: near ? -3 : 0)
-        .animation(.spring(response: 0.26, dampingFraction: 0.62), value: near)
+        .animation(.easeOut(duration: 0.14), value: near)
+        .animation(.easeOut(duration: 0.14), value: up)
         .onHover { near = $0; point($0) }
         .help(piece.name)
         .accessibilityLabel(piece.name)
@@ -186,22 +173,21 @@ struct OwnRow: View {
     @ObservedObject var tilde: Tilde
     let point: (Bool) -> Void
     @State private var near = false
-    private var frame: RoundedRectangle { RoundedRectangle(cornerRadius: 13, style: .continuous) }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             Button { if tilde.poster != nil, tilde.up != Store.yours { tilde.hang(Store.yours) } else { tilde.choose() } } label: {
-                HStack(spacing: 14) {
+                HStack(spacing: 16) {
                     ZStack {
                         if let poster = tilde.poster {
-                            Image(nsImage: poster).resizable().aspectRatio(contentMode: .fill).frame(width: 46, height: 46).clipShape(frame)
-                            frame.strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
+                            Image(nsImage: poster).resizable().aspectRatio(contentMode: .fill).frame(width: 40, height: 46).clipped()
+                            Rectangle().strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
                         } else {
-                            frame.strokeBorder(Color.white.opacity(tilde.catching ? 0.9 : 0.33), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                            Image(systemName: "plus").font(.system(size: 15, weight: .regular)).foregroundColor(Look.silver)
+                            Rectangle().strokeBorder(Color.white.opacity(tilde.catching ? 1 : 0.35), lineWidth: 1)
+                            Image(systemName: "plus").font(.system(size: 14, weight: .regular))
                         }
                     }
-                    .frame(width: 46, height: 46)
+                    .frame(width: 40, height: 46)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("hang your own").font(Look.strong(15))
                         Text(tilde.trouble ?? "made one on the site? drop it on the ~").font(Look.text(13.5)).foregroundColor(tilde.trouble == nil ? Look.soft : Look.warm)
@@ -215,8 +201,8 @@ struct OwnRow: View {
             .buttonStyle(Press())
             if tilde.poster != nil { Button("swap") { tilde.choose() }.buttonStyle(Word()).font(Look.text(14)).foregroundColor(Look.soft) }
         }
-        .padding(EdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 14))
-        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.white.opacity(near ? 0.05 : 0)))
+        .padding(EdgeInsets(top: 17, leading: 22, bottom: 17, trailing: 22))
+        .background(near ? Look.near : Color.black)
         .onHover { near = $0; if tilde.poster != nil { point($0) } }
     }
 }
@@ -237,8 +223,8 @@ struct Flick: ToggleStyle {
             HStack {
                 configuration.label
                 Spacer(minLength: 0)
-                Capsule().fill(configuration.isOn ? Look.quiet : Color.white.opacity(0.14)).frame(width: 42, height: 25)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) { Circle().fill(configuration.isOn ? Look.ink : Look.soft).frame(width: 19, height: 19).padding(3) }
+                Rectangle().fill(configuration.isOn ? Color.white : Look.line).frame(width: 40, height: 22)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) { Rectangle().fill(configuration.isOn ? Color.black : Look.soft).frame(width: 14, height: 16).padding(3) }
                     .animation(.easeOut(duration: 0.15), value: configuration.isOn)
             }
             .contentShape(Rectangle())

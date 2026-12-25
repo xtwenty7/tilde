@@ -70,11 +70,10 @@ mac/             the Mac app: two Swift files, the eight wallpapers, and the scr
 public/          everything visitors can fetch
   _headers       security headers, applied by Cloudflare
   js/guard.js    checks a picture before the browser opens it
-  js/ring.js     the silver hand and its ring of tiles, in 3D. It also draws the wallpaper file
+  js/ring.js     the front page scene, in 3D: the hand, the black sun, the dunes and the eight slabs
   js/fingers.js  the hand's 21 bones, its poses, and the snap
-  js/hero.js     runs the ring on the front page: pointer, keyboard, and the real buttons on top
+  js/hero.js     runs that scene: pointer, keyboard, the snap, and the real buttons on top of the slabs
   models/        the hand (its licence is beside it)
-  js/dust.js     the ones and zeros that pour out of an open icon
   js/crop.js     the crop frame, always the shape of the visitor's screen
   js/maker.js    "Snap your own"
   js/setup.js    the app's menu, working on a desktop drawn on the page
