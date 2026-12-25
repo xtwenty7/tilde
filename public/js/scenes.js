@@ -4,15 +4,15 @@
  */
 const row = ([slug, name, blurb, seconds, lens, alt]) => Object.freeze({ slug, name, blurb, seconds, lens: Object.freeze(lens), alt });
 export const SCENES = Object.freeze([
-  ["walk-home", "Walk Home", "A row of tall lit windows, and someone passing them on the way home. Only the light moves.", 20, [.6, .47, .7], "Someone walks past a row of tall lit windows at night, drawn in moving ones and zeros"],
-  ["night-train", "Night Train", "A late service crosses the viaduct in the snow. It passes once, then leaves you the mountains.", 40, [.52, .43, .8], "A steam train drawn in letters crosses a viaduct in snow"],
-  ["one-window", "One Window", "Rain over a sleeping city. One lamp is on, and a cat is watching the street.", 30, [.6, .47, .72], "A rainy city drawn in letters, with one lit window and a cat"],
-  ["drift", "Drift", "Jellyfish hanging in dark water. Only one of them is awake.", 40, [.545, .52, .76], "One bright jellyfish among dim ones, drawn in letters"],
-  ["lantern-boat", "Lantern Boat", "A small boat, a big moon and a lighthouse going by. Wait for the shooting star.", 60, [.55, .42, .8], "A sailboat with a lantern on a moonlit sea, drawn in letters"],
-  ["quicksilver", "Quicksilver", "Liquid metal turning over in space while one small sun circles it.", 30, [.46, .54, .74], "A liquid metal shape drawn in letters, lit by a small sun"],
-  ["every-sea", "Every Sea", "A moonlit ocean written in the word for sea, in 97 languages. The moon is a full stop.", 24, [.605, .46, .86], "A moonlit sea whose waves are made of words"],
-  ["dead-stare", "Dead Stare", "The moon goes all the way round and he doesn't blink. He's looking at you.", 40, [.65, .43, .74], "A great horned owl drawn in letters stares straight ahead while the moon turns behind it"],
+  ["tree-run", "Tree Run", "Nobody's driving. He's in the back, the tree's on the roof, and the exhaust is laying eggs.", 12, [.43, .55, .84], "A car with nobody at the wheel carries a man in the back and a Christmas tree on the roof, and eggs pop out of its exhaust and hatch"],
+  ["slow-ride", "Slow Ride", "A woman and her horse, crossing an open field by moonlight. The wind gets everywhere first.", 16, [.56, .55, .76], "A woman in a cowboy hat rides a walking horse through windy grass under the moon, drawn in ones and zeros"],
+  ["deep-pulse", "Deep Pulse", "One jellyfish in very dark water. Every few seconds a light runs out to the end of every thread.", 20, [.6, .6, .7], "A glowing jellyfish floats in dark water, drawn in ones and zeros"],
+  ["fully-charged", "Fully Charged", "Fire stands him up straight, and a phone folds him down again. Everyone who walks past goes through all of it.", 16, [.5, .53, .80], "Figures walk past in a line, turning from ape to man and filling with light, until the phone in their hand drains them back again"],
+  ["rich-soil", "Rich Soil", "Money falls out of the sky and into an open grave. You can't take it with you, but it does try.", 20, [.49, .57, .84], "Banknotes drift down past a gravestone and vanish into the open grave, drawn in ones and zeros"],
+  ["look-closer", "Look Closer", "An eye with a staircase going down inside it. Every ripple starts in the middle.", 20, [.47, .37, .72], "An eye with a turning spiral for a pupil sends ripples of light outwards, drawn in ones and zeros"],
+  ["last-light", "Last Light", "A black hole with the light bent the way the maths says. Everything you see here is on its way in.", 20, [.5, .5, .84], "Rings of light made of ones and zeros bend around a black hole"],
+  ["no-stops", "No Stops", "It never stops. It only slows down for long enough to show you who's on it.", 16, [.6, .5, .78], "An endless train rushes past towards a bright point far away, drawn in ones and zeros"],
 ].map(row));
 export function find(slug) { return SCENES.find(s => s.slug === slug); }
-/** What the page shows with no wallpaper open, if it can't draw the hand: Walk Home's clip, wider. */
-export const HOME = Object.freeze({ ...find("walk-home"), slug: "home", lens: Object.freeze([.6, .5, .64]), clip: "walk-home", name: "", blurb: "" });
+/** What the page shows with no wallpaper open, if it can't draw the hand: Last Light's clip, wider. */
+export const HOME = Object.freeze({ ...find("last-light"), slug: "home", lens: Object.freeze([.5, .5, .8]), clip: "last-light", name: "", blurb: "" });

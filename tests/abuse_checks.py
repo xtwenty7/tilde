@@ -124,7 +124,7 @@ def main():
     print(f"Tilde abuse checks\n  target    {base}\n  endpoint  POST {LOG_ENDPOINT}\n  started   {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC")
 
     section("1. Security headers on live responses")
-    for path, status, page in (("/", 200, True), ("/js/app.js", 200, True), ("/previews/share.jpg", 200, True), ("/previews/dead-stare.mp4", 200, True), ("/no-such-page", 404, True)):
+    for path, status, page in (("/", 200, True), ("/js/app.js", 200, True), ("/previews/share.jpg", 200, True), ("/previews/last-light.mp4", 200, True), ("/no-such-page", 404, True)):
         s, h, _ = request(base, path, method="HEAD" if path.endswith((".mp4", ".jpg")) else "GET")
         security_headers(f"{path} ({s})", h, page) if s == status else check(path, False, f"expected {status}, got {s}")
     s, h, _ = report(base, body=b"{}")

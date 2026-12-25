@@ -4,7 +4,7 @@ import { isMac } from "./env.js";
 import { SCENES, find } from "./scenes.js";
 
 const video = $("desk"), screen = $("screen"), eight = $("eight"), calm = matchMedia("(prefers-reduced-motion:reduce)"), wait = ms => new Promise(r => setTimeout(r, ms));
-let ctx, near = false, up = "quicksilver", look = null, held = false, loaded, turn = 0;
+let ctx, near = false, up = "last-light", look = null, held = false, loaded, turn = 0;
 
 /* what the little window says, and which tile is the bright one */
 const face = () => {

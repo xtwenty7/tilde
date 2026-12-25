@@ -50,7 +50,7 @@ If Wrangler says the Worker was last changed in the dashboard, that's the old dr
 | To do this | Do this |
 | --- | --- |
 | Release a new version of the app | [mac/README.md](mac/README.md#releasing-a-new-version) |
-| Swap a scene | Change its folder in `mac/shelf` and its line in `mac/shelf/list.json`, then its previews in `public/previews`. `npm test` says if they disagree |
+| Swap a scene | Change its folder in `mac/shelf` and its line in `mac/shelf/list.json`, then its previews in `public/previews`, its words in `public/js/scenes.js` and its icon in `public/js/dom.js`. `npm test` says if they disagree |
 | Change the drawing engine | Edit `engine/engine.js`, then `npm run build` |
 | Change where security reports go | `npm run set-repo -- owner/repo`. That repo has to be public, with private vulnerability reporting on |
 | See what's being blocked | Cloudflare dashboard, Workers, tilde-wallpapers, Observability. Or `npx wrangler tail` |

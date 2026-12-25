@@ -257,7 +257,10 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         if Store.yourFilm != nil { poster = NSImage(contentsOf: Store.yourPoster) ?? Look.mark }
         if job != nil { return }                                             // it was opened with a video, which is already on its way
         let known = Set(Store.pieces.map(\.slug) + (Store.yourFilm == nil ? [] : [Store.yours]))
-        if let last = memory.string(forKey: "hung"), known.contains(last) { hang(last, again: true) } else {
+        let last = memory.string(forKey: "hung")
+        if let last, known.contains(last) { hang(last, again: true) } else if last != nil, let first = Store.pieces.first {
+            hang(first.slug)                                                 // the eight change now and then. What you had up isn't one of them any more, so here's a new one
+        } else {
             Task { @MainActor in                                             // first time: show the menu, so it's clear where it lives
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 self.openMenu()
@@ -431,9 +434,9 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         panel.orderFrontRegardless()
         for state in ["empty", "up", "pointing", "yours"] {
             switch state {
-            case "up": up = "quicksilver"
-            case "pointing": look = "dead-stare"
-            case "yours": (look, up, poster, held, trouble) = (nil, "lantern-boat", NSImage(contentsOf: Store.part("drift", "poster.jpg")), true, Trouble.notAVideo.errorDescription)
+            case "up": up = "last-light"
+            case "pointing": look = "slow-ride"
+            case "yours": (look, up, poster, held, trouble) = (nil, "tree-run", NSImage(contentsOf: Store.part("deep-pulse", "poster.jpg")), true, Trouble.notAVideo.errorDescription)
             default: up = nil
             }
             RunLoop.main.run(until: Date().addingTimeInterval(0.6))
