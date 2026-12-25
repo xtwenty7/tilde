@@ -1,6 +1,6 @@
 # An outside look at the Mac app, 25 December 2026
 
-**Who did it:** the owner's friend, who sent the report below. We haven't yet written down how it was made, so don't read more into it than it says itself: it's a review of the source code. Nobody opened the app, attacked the site or tried a crash for it. That test is still to come: see [the brief](../PENTEST_BRIEF.md).
+**Who did it:** Gemini, Google's AI, reading the source code. The owner's friend passed the report on. So one AI checked another's work, and that's worth something, but it isn't a person trying to break in. Nobody opened the app, attacked the site or tried a crash for it. That test is still to come: see [the brief](../PENTEST_BRIEF.md).
 
 **Who answered it:** Claude, the AI that wrote the app. Fixed in version 1.4.
 
@@ -21,7 +21,7 @@
 
 ## Not tested yet
 
-- [ ] The three new bad videos, on a real Mac: `python3 tests/make_videos.py --try`
+- [x] The three new bad videos, on a real Mac. All thirteen behaved: [the results](2026-12-25-bad-videos-1.4.txt)
 - [ ] A real crash, to see the copy thrown away
 
 ---

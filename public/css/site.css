@@ -172,6 +172,7 @@ code{font:500 13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:a
 /* phones: the scene, then one slot for the words or the open wallpaper's name, then the eight slabs in two rows */
 @media(max-width:640px){
   :root{--art:min(58svh,560px);--type:clamp(28px,8.6vw,44px)}
+  .stage:not(.making) .bar{background:linear-gradient(#000000d9 30%,#0000)}
   .stage:not(.making){height:auto;overflow:visible;padding-top:var(--art)}.stage:not(.making) .art{inset:0 0 auto;height:var(--art)}.stage:not(.making) .menu,.stage:not(.ringed) .menu{position:relative;inset:auto;padding:0 var(--gut) 28px}
   #picks::before{inset:-150px 0 auto;height:151px;background:linear-gradient(#0000,#000)}#picks::after{display:none}
   .copy,.more{position:relative;inset:auto;min-height:216px;align-content:start}.copy>*,.more>*{position:relative}.ways .get,.saves .get{flex:1}.copy p,.more p{font-size:16px}

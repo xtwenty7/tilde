@@ -1,0 +1,175 @@
+//  The lock screen.
+//
+//  When you lock your Mac, macOS hides every app's windows and shows its own wallpaper. That's the still from Still.swift, which is the first
+//  frame of whatever you've hung. This lays the same wallpaper over that still, moving, starting from the same frame, so you can't see where
+//  one ends and the other begins. It fades out to nothing round the clock and round the place where you type your password.
+//
+//  It only shows. It can't be clicked, it never sees a key you press, and it's gone the moment you unlock. It's off until you switch it on.
+//
+//  Apple has no proper way to do this. The five calls below aren't documented, so they're looked up by name, like the ones in Still.swift.
+//  macOS 27 stopped apps from doing it, so there, and wherever the calls have gone, the switch isn't offered and you keep the still.
+
+import AppKit
+import AVFoundation
+import CoreGraphics
+
+/// A layer of the screen that macOS keeps above the lock screen, and below your notifications.
+private struct Sky {
+    typealias Me = @convention(c) () -> Int32
+    typealias Three = @convention(c) (Int32, Int32, Int32) -> Int32
+    typealias Show = @convention(c) (Int32, CFArray) -> Int32
+    typealias Move = @convention(c) (Int32, Int32, CFArray, Int32) -> Int32
+    private let me: Int32, space: Int32, move: Move
+
+    init?() {
+        guard let light = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight", RTLD_NOW),
+              let a = dlsym(light, "SLSMainConnectionID"), let b = dlsym(light, "SLSSpaceCreate"), let c = dlsym(light, "SLSSpaceSetAbsoluteLevel"),
+              let d = dlsym(light, "SLSShowSpaces"), let e = dlsym(light, "SLSSpaceAddWindowsAndRemoveFromSpaces") else { return nil }
+        let line = unsafeBitCast(a, to: Me.self)(), sheet = unsafeBitCast(b, to: Three.self)(line, 1, 0)
+        guard sheet != 0 else { return nil }
+        _ = unsafeBitCast(c, to: Three.self)(line, sheet, 350)               // the lock screen is 300, and notifications on top of it are 400
+        _ = unsafeBitCast(d, to: Show.self)(line, [NSNumber(value: sheet)] as CFArray)
+        (me, space, move) = (line, sheet, unsafeBitCast(e, to: Move.self))
+    }
+    /// 0 when macOS allowed it.
+    func lift(_ window: NSWindow) -> Int32 { move(me, space, [NSNumber(value: window.windowNumber)] as CFArray, 7) }
+}
+
+/// One moving wallpaper, on one locked screen.
+private final class Pane: NSWindow {
+    private let player = AVQueuePlayer(), picture = AVPlayerLayer(), room = CALayer(), stage = CALayer()
+    private var loop: AVPlayerLooper?
+
+    init(on place: NSScreen, _ film: URL) {
+        super.init(contentRect: place.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        isReleasedWhenClosed = false
+        ignoresMouseEvents = true
+        hasShadow = false
+        canHide = false
+        animationBehavior = .none
+        isOpaque = false
+        backgroundColor = .clear
+        alphaValue = 0
+        let view = NSView(frame: NSRect(origin: .zero, size: place.frame.size))
+        view.layer = room
+        view.wantsLayer = true
+        contentView = view
+        setFrame(place.frame, display: true)
+        room.frame = view.bounds
+        player.isMuted = true
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        picture.player = player
+        picture.videoGravity = .resizeAspectFill
+        picture.frame = room.bounds
+        stage.frame = room.bounds
+        stage.addSublayer(picture)
+        room.addSublayer(stage)
+        let veil = CALayer()
+        veil.frame = room.bounds
+        veil.contentsGravity = .resize
+        veil.contents = Lock.veil(place.frame.size)
+        stage.mask = veil                                                    // no veil, no picture: with nothing in it, a mask hides everything
+        loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(asset: Store.sealed(film)))
+    }
+    override var canBecomeKey: Bool { false }                                // so it can never be the one you're typing into
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    var ready: Bool { picture.isReadyForDisplay }
+    func move(_ on: Bool) { on ? player.play() : player.pause() }
+    func appear() {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 1.2
+            self.animator().alphaValue = 1
+        }
+    }
+    func takeDown() { alphaValue = 0; loop?.disableLooping(); player.pause(); player.removeAllItems(); orderOut(nil); close() }
+}
+
+@MainActor
+final class Lock {
+    /// Only where the clock is at the top and the password at the bottom, which the veil below counts on, and before Apple stopped it.
+    nonisolated static let offered = (14...26).contains(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+    private lazy var sky: Sky? = Lock.offered ? Sky() : nil
+    private var panes: [Pane] = [], watch: Task<Void, Never>?, busy: NSObjectProtocol?
+
+    /// Is it locked right now? macOS keeps the answer in a public list of facts about the session.
+    static var locked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
+    /// Finds the calls while you're there, not in the middle of locking. False if they've gone.
+    func prepare() -> Bool { sky != nil }
+
+    func show(_ film: URL) {
+        drop()
+        guard let sky else { return }
+        busy = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "a wallpaper on the lock screen")
+        panes = NSScreen.screens.map { Pane(on: $0, film) }
+        var said: [Int32] = []
+        for pane in panes { pane.orderFrontRegardless(); said.append(sky.lift(pane)) }
+        note("\(panes.count) up, macOS said \(said)")
+        watch = Task { [weak self] in
+            for _ in 0..<80 { if self?.panes.allSatisfy({ $0.ready }) != false { break }; try? await Task.sleep(nanoseconds: 25_000_000) }
+            try? await Task.sleep(nanoseconds: 500_000_000)                  // let macOS finish putting its own still up
+            if Task.isCancelled { return }
+            guard Lock.locked else { self?.note("it wasn't locked after all"); self?.drop(); return }
+            self?.note("moving, ready: \(self?.panes.map { $0.ready } ?? [])")
+            self?.panes.forEach { $0.move(true); $0.appear() }
+            /* macOS says when you've unlocked. If that word ever goes missing, this notices by itself */
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if !Task.isCancelled, !Lock.locked { self?.drop(); return }
+            }
+        }
+    }
+    func move(_ on: Bool) { panes.forEach { $0.move(on) } }
+    /// What happened the last time, for `Tilde --desktops`. You can't watch the menu while the screen is locked.
+    private func note(_ what: String) { UserDefaults.standard.set(((UserDefaults.standard.string(forKey: "lock note") ?? "").components(separatedBy: "; ").suffix(3) + [what]).joined(separator: "; "), forKey: "lock note") }
+    func drop() {
+        watch?.cancel()
+        watch = nil
+        panes.forEach { $0.takeDown() }
+        panes = []
+        if let busy { ProcessInfo.processInfo.endActivity(busy) }
+        busy = nil
+    }
+
+    // MARK: the veil
+
+    /// How much of the wallpaper shows at this spot, from 0 to 1, measured from the top left. Nothing at all over the clock, the password or the menu bar.
+    nonisolated static func shows(_ spot: CGPoint, _ size: CGSize) -> CGFloat {
+        let across = abs(spot.x - size.width / 2), soft = 0.13 * size.height
+        func ease(_ v: CGFloat) -> CGFloat { let t = min(1, max(0, v)); return t * t * (3 - 2 * t) }
+        let clock = hypot(max(0, across - max(260, 0.17 * size.width)), max(0, spot.y - max(220, 0.27 * size.height)))
+        let door = hypot(max(0, across - max(230, 0.17 * size.width)), max(0, size.height - max(260, 0.30 * size.height) - spot.y))
+        return ease(clock / soft) * ease(door / soft) * ease((spot.y - 44) / 60)
+    }
+    /// The same as a small picture, white where it shows. The screen stretches it, which only makes it softer.
+    nonisolated static func veil(_ size: CGSize) -> CGImage? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let wide = 360, tall = max(2, Int(360 * size.height / size.width))
+        var dots = [UInt8](repeating: 0, count: wide * tall * 4)
+        for y in 0..<tall { for x in 0..<wide {
+            let spot = CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(wide) * size.width, y: (CGFloat(y) + 0.5) / CGFloat(tall) * size.height)
+            let dot = UInt8(255 * shows(spot, size)), at = (y * wide + x) * 4
+            for part in 0..<4 { dots[at + part] = dot }
+        } }
+        guard let data = CGDataProvider(data: Data(dots) as CFData) else { return nil }
+        return CGImage(width: wide, height: tall, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: wide * 4, space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+    /// For `Tilde --check`: on every size of screen, nothing over the clock or the password, and something everywhere else.
+    nonisolated static func polite() -> Bool {
+        for size in [CGSize(width: 1280, height: 800), CGSize(width: 1512, height: 982), CGSize(width: 1728, height: 1117), CGSize(width: 2560, height: 1440), CGSize(width: 3840, height: 1600), CGSize(width: 1080, height: 1920)] {
+            for along in stride(from: CGFloat(0), through: 220, by: 20) {
+                let middle = size.width / 2
+                for x in [middle - along, middle + along] {
+                    for y in stride(from: CGFloat(0), through: 250, by: 10) where shows(CGPoint(x: x, y: size.height - y), size) > 0 { return false }     // where you type
+                    for y in stride(from: CGFloat(0), through: 210, by: 10) where shows(CGPoint(x: x, y: y), size) > 0 { return false }                  // the time
+                }
+            }
+            if shows(CGPoint(x: size.width * 0.04, y: size.height * 0.6), size) < 0.9 { return false }
+        }
+        return veil(CGSize(width: 1728, height: 1117)) != nil
+    }
+}

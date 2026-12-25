@@ -60,7 +60,7 @@ float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 /* the sky, the sun, the dunes and what stands on them. One dot of this picture becomes one digit, so it can afford real hills.
    It answers with: how bright, how much of it is sky, and how far away the sand is */
 const FS_LAND = `#version 300 es
-precision highp float; in vec2 uv; out vec4 o; uniform mat4 back; uniform vec3 eye; uniform vec4 sun; uniform float time, ground, wide; uniform vec2 part, man; uniform vec3 tc[8]; uniform float ts[8];` + NOISE + `
+precision highp float; in vec2 uv; out vec4 o; uniform mat4 back; uniform vec3 eye; uniform vec4 sun; uniform float time, ground, wide; uniform vec2 part, man; uniform float track; uniform vec3 tc[8]; uniform float ts[8];` + NOISE + `
 const vec2 FOOT = vec2(-.24, .04);
 float up(float a, float b, float v) { float t = clamp((v - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 /* round the arm: a stepped stone court, older than the sand that has nearly covered it, and the drift the arm comes out of */
@@ -72,19 +72,38 @@ float court(vec2 p) {
 /* how high the sand is. Low inside the circle, with great dunes on both sides and a gap in the middle for the sun */
 float high(vec2 p) {
   float off = length(p * vec2(.85, 1.)), calm = smoothstep(3.8, 13., off), small = .10 * (soft(p * vec2(.55, .9) + 5.) - .5) * smoothstep(1.4, 3.2, off) + (off < 3.4 ? court(p) : 0.); if (calm <= 0.) return small;
-  float side = .32 + .80 * smoothstep(1., 15., abs(p.x + .8)); vec2 q = p + 1.6 * vec2(soft(p * .16 + 3.), soft(p * .16 + 40.));
+  float side = .09 + .92 * smoothstep(2.6, 17., abs(p.x + .4)); vec2 q = p + 1.6 * vec2(soft(p * .16 + 3.), soft(p * .16 + 40.));
   float a = 1. - abs(2. * soft(q * vec2(.105, .15) + vec2(2.3, 8.1)) - 1.), b = 1. - abs(2. * soft(q * vec2(.30, .42) + 17.) - 1.);
-  float ridge = 1.75 * exp(-pow((p.y + 15. + 1.6 * sin(p.x * .28 + .6)) / 3.4, 2.)) * (.85 + .3 * soft(vec2(p.x * .35, 4.)));     /* one long low dune under the sun */
+  float ridge = 1.12 * exp(-pow((p.y + 15. + 1.6 * sin(p.x * .28 + .6)) / 3.4, 2.)) * (.85 + .3 * soft(vec2(p.x * .35, 4.)));     /* one long low dune under the sun */
   return calm * side * (3.5 * a * a + .55 * b * b * (.4 + a)) + ridge * smoothstep(0., .1, calm) + small;
 }
-/* the light round a black sun: burnt white at the rim, then threads of it pulled out into the dark */
-float sky(vec2 at) {
-  vec2 q = (at - sun.xy) * vec2(wide, 1.); float out_ = (length(q) - sun.z) / sun.z, an = atan(q.y, q.x); if (out_ < -.05) return 0.; out_ = max(out_, 0.);
-  float arm = soft(vec2(an * 2.1 + 11., time * .03)), thread = soft(vec2(an * 13. + 40., out_ * .7 - time * .07)), hair = soft(vec2(an * 46. + 9., out_ * 1.3 - time * .11)), far = mix(1.9, 4.2, 1. - arm);
-  float l = 1.7 * exp(-out_ * 13.) + .62 * exp(-out_ * far * 1.35) * (.42 + .8 * thread * thread) + .50 * exp(-out_ * far * .62) * pow(thread * .55 + hair * .45, 2.6) * 1.5;
-  /* a wide thin ring round everything, and dust hanging in bands */
-  float hoop = length(q * vec2(1., 1.9) - vec2(.10, .16)) - sun.z * 2.55; l += (.20 * exp(-pow(hoop / .004, 2.)) + .05 * exp(-abs(hoop + .02) / .02)) * (.35 + .65 * up(-.2, .9, -q.x));
-  return l * sun.w;
+/* the sky from Last Light. Each dot follows its ray past a black hole, the way gravity would bend it. On its way it can cross a spinning disc of light, sometimes twice,
+   which is why the far side of the disc shows up over the top of the sun. x is light, y is how much of what's behind still gets through. The rest is where the ray ends up */
+vec4 bend(vec2 q) {
+  vec3 pos = vec3(q * 2.598, 13.), vel = vec3(0., 0., -1.), n = vec3(.105, .986, .128), e1 = normalize(cross(vec3(0., 0., 1.), n)), e2 = cross(n, e1), c = cross(pos, vel); float h2 = dot(c, c), light = 0., through = 1.;
+  for (int i = 0; i < 80; i++) {
+    float r = length(pos); if (r < 1.02) { through = 0.; break; } if (r > 14. && dot(pos, vel) > 0.) break;
+    float dt = clamp(r * .14, .04, .9); vel += -1.5 * h2 * pos / pow(r, 5.) * dt; vec3 was = pos; pos += vel * dt; float a = dot(was, n), b = dot(pos, n);
+    if (a * b < 0.) {
+      vec3 x = mix(was, pos, a / (a - b)); float R = length(x); if (R > 2.7 && R < 6.4) {
+        float row = floor((R - 2.7) * 4.2), rowR = 2.7 + (row + .5) / 4.2, turn = time * 1.5 * pow(2.9 / rowR, 1.5) + row * 2.4, cs = cos(turn), sn = sin(turn); vec2 g = vec2(dot(x, e1), dot(x, e2)); g = vec2(g.x * cs + g.y * sn, g.y * cs - g.x * sn);
+        float clump = soft(g * .85 + row * 9.7), bits_ = soft(g * 3.1 + row * 4.3), hot = pow(3.1 / R, .9) * smoothstep(2.7, 3.1, R) * (1. - smoothstep(4.0, 6.4, R)), beam = pow(1. / (1. + .40 * dot(x, e1) / R * pow(3. / R, .5)), 2.2);
+        float front = step(0., x.z); light += through * mix(1.05, 1.5, front) * (1. - exp(-mix(2.0, 6.5, front) * hot * beam * (.10 + 3.2 * clump * clump * (.35 + 1.2 * bits_)) * (.55 + .45 * step(.3, hash(vec2(row, 7.)))))); through *= 1. - .85 * smoothstep(2.7, 3.2, R) * (1. - smoothstep(4.4, 6.4, R));
+      }
+    }
+  }
+  vec3 out_ = normalize(vel); return vec4(light, through, atan(out_.x, -out_.z), out_.y);
+}
+float sky(vec2 at, out float clear) {
+  vec2 q = (at - sun.xy) * vec2(wide, 1.) / sun.z; float out_ = length(q) - 1., an = atan(q.y, q.x); vec4 b = bend(q); float l = 0.;
+  if (out_ > -.05) {
+    /* its own light: a white rim, and threads of it pulled out into the dark */
+    float o_ = max(out_, 0.), arm = soft(vec2(an * 2.1 + 11., time * .03)), thread = soft(vec2(an * 13. + 40., o_ * .7 - time * .07)), hair = soft(vec2(an * 46. + 9., o_ * 1.3 - time * .11)), far = mix(1.9, 4.2, 1. - arm);
+    l = 1.25 * exp(-o_ * 21.) + .40 * exp(-o_ * far * 1.35) * (.42 + .8 * thread * thread) + .42 * exp(-o_ * far * .62) * pow(thread * .55 + hair * .45, 2.6) * 1.5;
+    /* lines of falling starlight, wrapped round the hole like everything else */
+    float col = b.z * 15., id = floor(col), z = hash(vec2(id, 4.)), wire = exp(-pow((fract(col) - .5) / .075, 2.)) * step(z, .62), drop = soft(vec2(b.w * 7. + time * (.25 + .5 * z), id * 3.1)); l += .26 * wire * smoothstep(.35, .85, drop) * smoothstep(.05, .35, out_);
+  }
+  clear = b.y * step(0., out_); return (l * b.y + b.x) * sun.w;
 }
 /* buildings on the horizon, too big to be buildings. Each one is a leaning slab: where it stands, how wide at the foot and at the top, and how tall, left and right.
    x is how much of it is there, y is its lit edge */
@@ -110,10 +129,10 @@ void main() {
   if (!hit && ray.y < 0.) { hit = true; t = min(64., (ground - eye.y) / ray.y); p = eye + ray * t; }
   float l, side = (at.x - sun.x) * wide;
   if (!hit) {
-    vec2 flat2 = ray.xy / -ray.z; float low = max(0., ray.y); l = sky(at) * smoothstep(.0, .03, ray.y);
+    vec2 flat2 = ray.xy / -ray.z; float low = max(0., ray.y), clear; l = sky(at, clear) * smoothstep(.0, .03, ray.y);
     /* the air near the ground holds the light, and the wind drags sand through it */
-    float haze_ = exp(-low * 11.) * (.40 * exp(-side * side * 1.2) + .40), blown = soft(vec2(flat2.x * 26. - time * .35, flat2.y * 90.)) * soft(vec2(flat2.x * 9. - time * .16, flat2.y * 30. + 7.)); l += sun.w * (haze_ + .55 * blown * exp(-low * 26.));
-    float band = soft(vec2(flat2.x * 3.2 + 3., flat2.y * 34. + 1.4 * soft(flat2 * vec2(6., 10.)))); l += sun.w * .10 * up(.52, .95, band) * exp(-low * 4.);
+    float haze_ = exp(-low * 11.) * (.34 * exp(-side * side * 1.2) + .30), blown = soft(vec2(flat2.x * 26. - time * .35, flat2.y * 90.)) * soft(vec2(flat2.x * 9. - time * .16, flat2.y * 30. + 7.)); l += clear * sun.w * (haze_ + .55 * blown * exp(-low * 26.));
+    float band = soft(vec2(flat2.x * 3.2 + 3., flat2.y * 34. + 1.4 * soft(flat2 * vec2(6., 10.)))); l += clear * sun.w * .10 * up(.52, .95, band) * exp(-low * 4.);
     vec3 far = city(flat2); if (far.x > 0.) {
       vec2 g = flat2 / vec2(.0052, .0088), id = floor(g); float floors = .5 + .5 * step(.22, fract(flat2.y / .021)), lamps = step(.965, hash(id + 3.)) * (.45 + .55 * step(.4, soft(vec2(time * .3, id.x + id.y * 7.))));
       float air = exp(-low * 9.), body = mix(l * .40, .02, far.z * (1. - .35 * air)) * floors; l = body + sun.w * (far.y * (.75 + .55 * exp(-side * side * 3.)) + .55 * lamps * up(.004, .02, flat2.y));
@@ -129,7 +148,7 @@ void main() {
   vec3 to = normalize(vec3((sun.x - .5) * 6. - x.x * .10, 1.6 + .02 * t, -9.)), half_ = normalize(to - ray); float lam = max(dot(n, to), 0.), shine = pow(max(dot(n, half_), 0.), 26.), way = exp(-pow(x.x / (1.6 + .22 * max(0., 6. - x.y)), 2.));
   /* and where a crest turns away from you, the light comes over the top of it */
   float over = pow(1. - max(dot(smooth_, -ray), 0.), 5.) * smoothstep(5., 12., t);
-  l = .040 + .42 * lam * lam + shine * (.26 + .95 * way) + over * (.10 + .55 * way + .22 * exp(-abs(x.x) * .10)) + .10 * beat;
+  l = .030 + .42 * lam * lam + shine * (.17 + .95 * way) + over * (.10 + .55 * way + .22 * exp(-abs(x.x) * .10)) + .10 * beat;
   float tall_ = p.y - ground, heap = up(.10, .62, tall_) * up(3.4, 2.2, r), grainy = soft(x * vec2(9., 22.)), slide = soft(vec2(atan(d.x, d.y) * 9., r * 2.6 + time * .06)); l += up(3.2, .8, r) * (.07 + .10 * grainy) + heap * (.16 + .62 * heap * (.45 + .8 * slide) + .30 * abs(smooth_.x)) + .35 * pow(1. - max(dot(smooth_, -ray), 0.), 3.) * up(3., 1., r);
   /* long shadows, thrown towards you by the arm, the monuments and whoever that is */
   vec2 lamp = vec2(0., -12.); float shade = 0.;
@@ -139,27 +158,31 @@ void main() {
   l *= 1. - .94 * shade;
   /* the monuments don't quite touch the ground, and there's light in the gap */
   for (int i = 0; i < 8; i++) { vec2 v = (x - tc[i].xz) / ts[i]; l += .42 * exp(-dot(v, v) * 1.1); }
+  { vec2 c = x - vec2(-.05, 0.); float lane = abs(length(c) - track), kerb = exp(-pow((lane - .33) / (.022 + t * .0022), 2.)), run = pow(.5 + .5 * sin(atan(c.x, c.y) * 8. + time * .55), 6.); l = l * mix(1., .62, up(.34, .28, lane)) + (.16 + .10 * way) * kerb * (1. - .8 * shade) + .20 * run * exp(-pow(lane / (.03 + t * .003), 2.)); }
   l = mix(l, .26 * way + .07, (1. - exp(-max(0., t - 10.) * .022)) * .7) * sun.w; float away = clamp(t / 64., 0., .9999) * 255.;
   o = vec4(clamp(l * .5, 0., 1.), 0., floor(away) / 255., fract(away));
 }`;
 const FS_BITS = `#version 300 es
 precision highp float; precision highp sampler2D; in vec2 uv; out vec4 o;
-uniform sampler2D lit, deep, glyphs, land; uniform vec2 res, cell, fall, wave, part; uniform float time, level, show, stars, metal; uniform vec4 from, into, sun, man; uniform mat4 back; uniform vec3 eye;` + NOISE + `
+uniform sampler2D lit, deep, glyphs, land; uniform vec2 res, cell, fall, wave, part; uniform float time, level, show, stars, metal; uniform vec4 from, into, sun, man; uniform mat4 back, view; uniform vec3 eye;` + NOISE + `
 void main() {
   vec2 px = uv * res, id = floor(px / cell), in_ = fract(px / cell), mid = (id + .5) * cell / res; vec4 fine = texture(lit, uv), blur = textureLod(lit, mid, level); float d = texture(deep, uv).r; gl_FragDepth = d;
   float a = hash(id), b = hash(id + 71.7), light = blur.a > .01 ? blur.r / blur.a : 0., bare = texture(land, uv / part).g;
   vec4 dot_ = texelFetch(land, ivec2(id), 0);
   /* the arm goes into the sand. Low down, digits of sand have climbed over it, more of them the lower you look, until it's all sand. Behind the drift it can't be seen at all */
   float rise = (blur.a > .01 ? blur.g / blur.a : 1.) * 1.4, climb = .40 * soft(vec2(id.x * .55, id.y * .13 - time * .25)) + .30 * soft(id * vec2(.16, .10)) + .30 * a * a, sunk = step(rise, .30 + climb), solid = smoothstep(.45, 1.35, rise); float there = texture(deep, mid).r; if (there > .9999) there = d; vec4 h4 = back * vec4(mid * 2. - 1., there * 2. - 1., 1.);
-  if (length(h4.xyz / h4.w - eye) > (dot_.b * 255. + dot_.a) / 255. * 64. + .02) sunk = 1.; if (blur.a < .05) sunk = 0.; float cover = fine.a * (1. - sunk); if (sunk > .5) d = gl_FragDepth = 1.;
+  if (length(h4.xyz / h4.w - eye) > (dot_.b * 255. + dot_.a) / 255. * 64. + .02) sunk = 1.; if (blur.a < .05) sunk = 0.; float cover = fine.a * (1. - sunk);
+  /* where there's no arm there's sand, and it stands somewhere too. So a monument at the back goes behind the drift, not over it */
+  if (cover < .5) { float far_ = (dot_.b * 255. + dot_.a) / 255. * 64.; vec4 f4 = back * vec4(mid * 2. - 1., 1., 1.); vec4 at_ = view * vec4(eye + normalize(f4.xyz / f4.w - eye) * (far_ + .06), 1.); d = gl_FragDepth = far_ > 63.5 ? 1. : clamp(at_.z / at_.w * .5 + .5, 0., 1.); }
   /* the odd digit flips. Bright ones flip more */
-  float bit = step(.5, hash(id + floor(time * (.12 + .5 * b) + a * 40.) * 3.17)), far = dot_.r * 2.; light = mix(light, clamp(far, .18, .8), .85 * smoothstep(1.25, .45, rise));
+  float bit = step(.5, hash(id + floor(time * (.12 + .5 * b) + a * 40.) * 3.17)), far = dot_.r * 2., round_ = textureLod(lit, mid, level + 3.2).a; far *= 1. - .80 * smoothstep(.0, .55, round_) * bare; light = mix(light, clamp(far, .18, .8), .85 * smoothstep(1.25, .45, rise));
   if (bare > .9) far = max(far, step(1. - .0034 * stars, a) * (.2 + .4 * b) * step(sun.z * 1.05, length((mid - sun.xy) * vec2(res.x / res.y, 1.))));
   float l = mix(far, mix(light, fine.r, .62 * solid), step(.5, cover)), w = clamp(floor(pow(l, .75) * 4.), 0., 3.), g = texture(glyphs, vec2((w + in_.x) * .25, (bit + 1. - in_.y) * .5)).r;
+  vec2 os_ = vec2(res.x / res.y, 1.); float outside = step(sun.z, length((uv - sun.xy) * os_)); if (outside < .5 && length((mid - sun.xy) * os_) > sun.z && cover < .5) l = 0.;      /* the sun's edge is a clean one, whatever the digits do */
   /* where it's bright enough the digits burn into one another, like film held open too long */
-  float v = mix(l * g * 1.35 + smoothstep(.80, 1.5, texture(land, uv / part).r * 2.) * bare, mix(light * g * 1.35, fine.r * (metal + (1.25 - metal * .55) * g), solid), cover);
+  float v = mix(l * g * 1.35 + smoothstep(.80, 1.5, texture(land, uv / part).r * 2.) * bare * outside, mix(light * g * 1.35, fine.r * (metal + (1.25 - metal * .55) * g), solid), cover);
   /* the rim of the sun, drawn sharp */
-  if (sun.w > 0.) { vec2 q = (uv - sun.xy) * vec2(res.x / res.y, 1.); float off = (length(q) - sun.z) * res.y, an = atan(q.y, q.x), px1 = res.y / 1000., hot = .75 + .5 * soft(vec2(an * 3. + 5., time * .08)) + 1.4 * exp(-pow((an - .86) / .12, 2.)), sharp = (exp(-pow(off / (1.6 * px1), 2.)) + .55 * exp(-max(off, 0.) / (7. * px1)) * step(0., off)) * hot * sun.w; v = mix(off < 0. ? min(v, mix(v, 0., bare)) : v, v, cover); v = max(v, sharp * bare * (1. - cover)); }
+  if (sun.w > 0.) { vec2 q = (uv - sun.xy) * vec2(res.x / res.y, 1.); float off = (length(q) - sun.z) * res.y, an = atan(q.y, q.x), px1 = res.y / 1000., hot = .75 + .5 * soft(vec2(an * 3. + 5., time * .08)) + 1.4 * exp(-pow((an - .86) / .12, 2.)), sharp = (exp(-pow(off / (1.3 * px1), 2.)) + .30 * exp(-max(off, 0.) / (6. * px1)) * step(0., off)) * hot * sun.w; v = max(v, sharp * .8 * bare * (1. - cover)); }
   /* two small moons, lit from the sun's side */
   if (res.x > res.y * 1.15) for (int i = 0; i < 2; i++) { vec2 c = i == 0 ? vec2(-.545, .215) : vec2(-.445, .275), q = (uv - sun.xy) * vec2(res.x / res.y, 1.) - c * vec2(min(1., res.x / res.y / 1.5), 1.); float R = i == 0 ? .026 : .0095, rad = length(q), aa = 1.2 / res.y; if (rad < R + aa) v = mix(v, sun.w * smoothstep(-.1, .9, dot(q / R, normalize(vec2(.93, -.36)))) * .95 + .015, smoothstep(R + aa, R - aa, rad) * bare * (1. - cover)); }
   /* and someone, for scale. man is where their feet are, how tall they look, and how far off they stand */
@@ -210,6 +233,7 @@ void main() {
     /* the edges: whichever side is nearer the sun burns, and the other just shows */
     float sunny = dot(m, to), up_ = max(m.y, 0.), out_ = dot(m, vec3(-sign(P.x) * min(1., abs(c.x) * 1.4), 0., 0.)), row = (L.y + TALL) / .56 + .3 * hash(vec2(float(me), 3.)), j = abs(fract(row + .5) - .5) * .56; l = .035 + 2.6 * smoothstep(-.05, .55, sunny) + 2.4 * up_ * up_ + max(out_, 0.) * (.12 + 2.4 * high_ * high_ * high_) + .4 * hot; l *= 1. - .55 * cut(.018 + w, .004, j) * step(up_, .5);
   }
+  float back_ = smoothstep(7.4, 12.6, length(eye - P)); l = mix(l * 1.12, l * .50 + .022, back_);
   l = 1. - exp(-l * 1.7 * (1. - .55 * dim)); o = vec4(vec3(l), 1.) * fade;
 }`;
 
@@ -217,7 +241,7 @@ const sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b, k = 1) => a.map((v
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
 const invert = m => { const a = Array.from({ length: 4 }, (_, r) => [...Array.from({ length: 4 }, (_, c) => m[c * 4 + r]), ...Array.from({ length: 4 }, (_, c) => +(r === c))]); for (let i = 0; i < 4; i++) { let p = i; for (let r = i; r < 4; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r; [a[i], a[p]] = [a[p], a[i]]; const d = a[i][i]; a[i] = a[i].map(v => v / d); for (let r = 0; r < 4; r++) if (r !== i) { const f = a[r][i]; a[r] = a[r].map((v, c) => v - f * a[i][c]); } } const o = new Float32Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[c * 4 + r] = a[r][c + 4]; return o; };
 
-export const N = 8, GROUND = -1.45, RISE = 1.0, TALL = 2.42, MAN = [.56, 2.0];
+export const N = 8, GROUND = -1.45, RISE = 1.22, TALL = 2.42, MAN = [.56, 2.0];
 /** Where everything is at one moment. No drawing, so the page can also ask it where the slabs and the hand are. */
 export function pose({ aspect, turn, sway = 0, nod = 0, zoom = .57, shift = [0, 0], pulls = [], radius = 2.9, size = .225, drift = 0 }) {
   const eye = [sway * 2.2, GROUND + RISE + nod * 1.6, 9.2], f = zoom / Math.tan(.155), near = 3, far = 80;
@@ -233,7 +257,7 @@ export function pose({ aspect, turn, sway = 0, nod = 0, zoom = .57, shift = [0, 
     return { i, c, u, v, n, s, pull: e, far: len(sub(eye, c)), x: m[0] * .5 + .5, y: .5 - m[1] * .5, w: Math.hypot(hx[0] - m[0], (hx[1] - m[1]) / aspect) + Math.abs(hz[0] - m[0]), h: Math.hypot((hy[0] - m[0]) * aspect, hy[1] - m[1]), front: c[2] > rc[2] };
   });
   const place = p => [0, 1, 2].map(r => spin[r] * p[0] + spin[3 + r] * p[1] + spin[6 + r] * p[2]), see = p => { const q = [0, 1, 3].map(r => view[r] * p[0] + view[4 + r] * p[1] + view[8 + r] * p[2] + view[12 + r]); return [q[0] / q[2] * .5 + .5, .5 - q[1] / q[2] * .5]; }, touch = place(TOUCH); const clip = p => [0, 1, 2, 3].map(r => view[r] * p[0] + view[4 + r] * p[1] + view[8 + r] * p[2] + view[12 + r]), feet = clip([MAN[0], GROUND, MAN[1]]), hat = clip([MAN[0], GROUND + .205, MAN[1]]), man = [feet[0] / feet[3] * .5 + .5, feet[1] / feet[3] * .5 + .5, (hat[1] / hat[3] - feet[1] / feet[3]) / 2, feet[2] / feet[3] * .5 + .5];
-  return { eye, view, man, back: invert(view), turnHand: spin, tiles, touch, spot: see(touch), onScreen: p => see(place(p)), unit: view[5] / (2 * 9.2), front: Math.atan2(rv[2], ru[2]) };
+  return { eye, view, man, back: invert(view), turnHand: spin, tiles, touch, spot: see(touch), onScreen: p => see(place(p)), unit: view[5] / (2 * 9.2), rr: radius, front: Math.atan2(rv[2], ru[2]) };
 }
 
 /* eight monuments, no two alike. Each is a leaning shaft that holds the sign, with a foot, and wings or a blade beside it.
@@ -303,11 +327,11 @@ export function Ring(canvas, model, names, { alpha = true } = {}) {
     if (show > .004) { common(hand); gl.uniformMatrix3fv(hand.at("turn"), false, p.turnHand); gl.uniform1f(hand.at("unit"), 4.5 / 32767); gl.uniform1f(hand.at("ground"), GROUND); gl.uniformMatrix4fv(hand.at("limb"), false, hold(grip)); gl.uniform1f(hand.at("shut"), Math.min(1, grip.snap ?? 0)); gl.uniform4f(hand.at("spark"), ...p.touch, flash); gl.bindVertexArray(hv); gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0); }
     /* the land: one dot for each digit */
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(none); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb2); gl.viewport(0, 0, cols, rows);
-    if (show > .004) { gl.useProgram(hills.p); gl.uniformMatrix4fv(hills.at("back"), false, p.back); gl.uniform3fv(hills.at("eye"), eye); gl.uniform4fv(hills.at("sun"), sun); gl.uniform1f(hills.at("time"), time); gl.uniform1f(hills.at("ground"), GROUND); gl.uniform1f(hills.at("wide"), W / H); gl.uniform3fv(hills.at("tc"), flat("c")); gl.uniform1fv(hills.at("ts"), new Float32Array(all.map(t => t.s))); gl.uniform2f(hills.at("part"), cols * cw / W, rows * ch / H); gl.uniform2f(hills.at("man"), MAN[0], MAN[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (show > .004) { gl.useProgram(hills.p); gl.uniformMatrix4fv(hills.at("back"), false, p.back); gl.uniform3fv(hills.at("eye"), eye); gl.uniform4fv(hills.at("sun"), sun); gl.uniform1f(hills.at("time"), time); gl.uniform1f(hills.at("ground"), GROUND); gl.uniform1f(hills.at("wide"), W / H); gl.uniform3fv(hills.at("tc"), flat("c")); gl.uniform1fv(hills.at("ts"), new Float32Array(all.map(t => t.s))); gl.uniform2f(hills.at("part"), cols * cw / W, rows * ch / H); gl.uniform2f(hills.at("man"), MAN[0], MAN[1]); gl.uniform1f(hills.at("track"), p.rr); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, land);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lit); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, deep); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, glyphs);
     gl.useProgram(bits.p); gl.bindVertexArray(none); for (const [n, u] of [["lit", 0], ["deep", 1], ["glyphs", 3], ["land", 4]]) gl.uniform1i(bits.at(n), u); gl.uniform2f(bits.at("part"), cols * cw / W, rows * ch / H); gl.uniform2f(bits.at("res"), W, H); gl.uniform2f(bits.at("cell"), cw, ch); gl.uniform1f(bits.at("time"), time); gl.uniform1f(bits.at("level"), Math.max(0, Math.log2(Math.sqrt(cw * ch) * w / W) - .3)); gl.uniform1f(bits.at("show"), show); gl.uniform1f(bits.at("stars"), stars); gl.uniform1f(bits.at("metal"), metal); gl.uniform2fv(bits.at("fall"), fall);
-    gl.uniform4fv(bits.at("sun"), sun); gl.uniformMatrix4fv(bits.at("back"), false, p.back); gl.uniform3fv(bits.at("eye"), eye); gl.uniform4fv(bits.at("man"), p.man); { const b = burst ?? { on: 0, wave: 0, into: [0, 0, 1, 1], corner: 0 }; gl.uniform4f(bits.at("from"), p.spot[0] * W, (1 - p.spot[1]) * H, b.on, 0); gl.uniform4f(bits.at("into"), b.into[0], H - b.into[1], b.into[2], b.into[3]); gl.uniform2f(bits.at("wave"), b.wave, b.corner); } gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
+    gl.uniform4fv(bits.at("sun"), sun); gl.uniformMatrix4fv(bits.at("back"), false, p.back); gl.uniformMatrix4fv(bits.at("view"), false, view); gl.uniform3fv(bits.at("eye"), eye); gl.uniform4fv(bits.at("man"), p.man); { const b = burst ?? { on: 0, wave: 0, into: [0, 0, 1, 1], corner: 0 }; gl.uniform4f(bits.at("from"), p.spot[0] * W, (1 - p.spot[1]) * H, b.on, 0); gl.uniform4f(bits.at("into"), b.into[0], H - b.into[1], b.into[2], b.into[3]); gl.uniform2f(bits.at("wave"), b.wave, b.corner); } gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
     if (tiles > .004) panes(); gl.bindVertexArray(null);
   };
   this.lost = () => gl.isContextLost(); this.gl = gl;

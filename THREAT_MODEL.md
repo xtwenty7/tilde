@@ -2,7 +2,7 @@
 
 Who might attack Tilde, how, what stops them, and what's still open.
 
-Last reviewed 25 December 2026, for version 1.4 of the Mac app. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
+Last reviewed 25 December 2026, for version 1.5 of the Mac app. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
 
 ## 1. What there is, and where the boundaries are
 
@@ -70,6 +70,7 @@ We expect people who hand a visitor a hostile picture, people who poke the endpo
 | T15 | Another program swaps your video between the check and the copy | The app opens the file once, asks everything of that one open file, copies no more than it said it held, then checks its own copy, in a folder other apps are kept out of. It checks the copy again each time it goes up | Read `Store.copy` and `Store.adopt` | **Low.** A program outside the sandbox, running as you, can get into that folder if you let it. We don't store a fingerprint of your video, because it would sit in the same place and could be changed just as easily |
 | T17 | A macOS update changes the undocumented calls that put the still on your other desktops, and the app crashes when it uses them | They're looked up by name, and if they've gone, the app does without. It never hands them an empty path. If one brings the app down while it's putting something up, T14 stops it happening at every login | Read `Backstage` in `mac/Still.swift`. `Tilde --desktops` says whether they were found | **Medium.** A call that keeps its name but changes its shape would crash the app each time you hang something, until we release a fix. Apple promises nothing about these calls |
 | T16 | Your own video leaves something behind | It's by design: a copy stays in the app's folder so it still works after you tidy up, and its first frame becomes the still macOS shows, including on the lock screen | Known by design | **Accepted for now.** Taking it down removes it from the wall, not from the folder. Hanging a different one replaces it |
+| T18 | Something we draw on the lock screen hides the password box, fools someone, or stays there after unlocking | It's off until you switch it on. The window is see-through over the clock and the password, can't be clicked or typed into, and never listens to keys. It goes when you unlock, and checks for itself that you have | `Tilde --check` tests the see-through parts on six sizes of screen. `npm test` checks the window. Not yet tried with several people signed in | **Low.** It rests on where macOS 14 to 26 put the password, and Apple could move it. A video of your own shows there too, to anyone who walks past: see T16. The calls are undocumented, as in T17 |
 | T13 | We teach people to click past Apple's warning, and someone else uses that habit against them | The page says why the warning is there, says to do it only for something you trust, and shows how to check. It never gives a command that skips the check, or says to turn Gatekeeper off | Read the page | **Accepted, and it's a real cost.** The fix is Apple's paid signing, at $99 a year |
 
 ## 4. Out of scope

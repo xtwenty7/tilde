@@ -122,6 +122,9 @@ struct MenuView: View {
         VStack(spacing: 0) {
             Toggle(tilde.settled ? "there when i log in" : "move me to applications first", isOn: Binding(get: { tilde.login }, set: { tilde.atLogin($0) }))
                 .toggleStyle(Flick()).disabled(!tilde.settled).frame(height: 42)
+            if Lock.offered {
+                Toggle("alive on the lock screen", isOn: Binding(get: { tilde.locks }, set: { tilde.onLock($0) })).toggleStyle(Flick()).frame(height: 42)
+            }
             HStack(spacing: 22) {
                 Button { tilde.hold(!tilde.held) } label: {
                     HStack(spacing: 7) {

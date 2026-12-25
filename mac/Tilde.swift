@@ -4,7 +4,7 @@
 //  What it's allowed to do is small on purpose. It runs in Apple's sandbox, it can't go online, and it can only read
 //  a file you hand it. The eight wallpapers are inside the app, and it won't play one unless its SHA-256 fingerprint
 //  matches the list. This file does the work. Still.swift matches macOS's own
-//  wallpaper to it, and Menu.swift draws what you see.
+//  wallpaper to it, Lock.swift keeps it moving on the lock screen, and Menu.swift draws what you see.
 
 import AppKit
 import AVFoundation
@@ -186,6 +186,7 @@ enum Store {
             say((try? data.write(to: bad)) != nil && !genuine(bad, piece), "the same file with one bit changed is refused")
         } else { say(false, "couldn't make a damaged copy to test with") }
         for (ok, what) in door() { say(ok, what) }
+        say(Lock.polite(), "on the lock screen, nothing covers the clock or the password")
         for font in Look.fonts { say(NSFont(name: font, size: 12) != nil, "font \(font)") }
         return fine
     }
@@ -337,6 +338,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     @Published private(set) var held = UserDefaults.standard.bool(forKey: "held")
     @Published private(set) var resting = false                              // Low Power Mode is on, so nothing moves
     @Published private(set) var login = false
+    @Published private(set) var locks = Lock.offered && UserDefaults.standard.bool(forKey: "locks")     // moving on the lock screen too
     @Published private(set) var poster: NSImage?                             // a still of your own one, once there is one
     @Published private(set) var takes = 0                                    // goes up when your own one changes, so the preview starts over
     @Published private(set) var trouble: String?
@@ -346,7 +348,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     let settled = Store.settled(Bundle.main.bundlePath)                   // opening at login only works from there
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let memory = UserDefaults.standard, still = Still()
+    private let memory = UserDefaults.standard, still = Still(), lock = Lock()
     private var walls: [Wall] = []
     private var film: URL?
     private var job: Task<Void, Never>?
@@ -358,13 +360,14 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     /// Did it go down last time, while putting something up, or while showing your own one in the menu? Then don't walk into the same wall again.
     func applicationWillFinishLaunching(_ note: Notification) {
         Store.sweep()
+        if memory.bool(forKey: "locking") { for key in ["locking", "locks"] { memory.removeObject(forKey: key) }; locks = false }     // the lock screen did it, so that's off until you switch it on again
         let trying = memory.bool(forKey: "trying"), peeking = memory.bool(forKey: "peeking")
         guard trying || peeking else { return }
         fell = true
         if peeking || memory.string(forKey: "hung") == Store.yours { Store.forget() }       // or pointing at it in the menu would play it, and down it goes again
         for key in ["trying", "peeking", "hung"] { memory.removeObject(forKey: key) }
     }
-    func applicationWillTerminate(_ note: Notification) { for key in ["trying", "peeking"] { memory.removeObject(forKey: key) } }
+    func applicationWillTerminate(_ note: Notification) { for key in ["trying", "peeking", "locking"] { memory.removeObject(forKey: key) } }
     func applicationDidFinishLaunching(_ note: Notification) {
         if let button = item.button {
             button.image = Look.mark
@@ -384,6 +387,12 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         system.addObserver(self, selector: #selector(arrived), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] { system.addObserver(self, selector: #selector(dozed), name: name, object: nil) }
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] { system.addObserver(self, selector: #selector(woke), name: name, object: nil) }
+
+        /* macOS tells everyone when the screen is locked. Straight away, please: otherwise it waits until tilde is the app in front, which is never */
+        for (name, what) in [("com.apple.screenIsLocked", #selector(locked)), ("com.apple.screenIsUnlocked", #selector(unlocked))] {
+            DistributedNotificationCenter.default().addObserver(self, selector: what, name: Notification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
+        }
+        if locks, !lock.prepare() { locks = false }
 
         if Store.yourFilm != nil { poster = NSImage(contentsOf: Store.yourPoster) ?? Look.mark }
         if job != nil { return }                                             // it was opened with a video, which is already on its way
@@ -498,8 +507,25 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     }
     /// macOS can send this one from a background thread, so hop to the main one first.
     @objc private nonisolated func powerChanged() { Task { @MainActor in self.settle() } }
-    @objc private func dozed() { asleep = true; settle() }
-    @objc private func woke() { asleep = false; settle() }
+    @objc private func dozed() { asleep = true; settle(); lock.move(false) }
+    @objc private func woke() { asleep = false; settle(); lock.move(true) }
+
+    /// Locked. The same rules as on the desktop: nothing moves if you're holding still, saving the battery, or have asked macOS for less motion.
+    @objc private func locked() {
+        guard locks, let film, !held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        memory.set(true, forKey: "locking")                                  // if this brings tilde down, it should know next time
+        lock.show(film)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            self.memory.removeObject(forKey: "locking")
+        }
+    }
+    @objc private func unlocked() { lock.drop(); memory.removeObject(forKey: "locking") }
+    func onLock(_ on: Bool) {
+        locks = on && lock.prepare()
+        memory.set(locks, forKey: "locks")
+        if on, !locks { trouble = "this mac doesn't let apps do that" }
+    }
 
     func hold(_ still: Bool) { held = still; memory.set(still, forKey: "held"); settle() }
     func atLogin(_ on: Bool) {
@@ -640,7 +666,7 @@ struct Main {
         Look.loadFonts()
         if CommandLine.arguments.contains("--check") { exit(Store.check() ? 0 : 1) }
         let app = NSApplication.shared
-        if CommandLine.arguments.contains("--desktops") { Still().report(); exit(0) }
+        if CommandLine.arguments.contains("--desktops") { Still().report(); print("the lock screen: \(!Lock.offered ? "not on this macOS" : Lock().prepare() ? "can move" : "the calls have gone")   last time: \(UserDefaults.standard.string(forKey: "lock note") ?? "never")"); exit(0) }
         if CommandLine.arguments.contains("--draw") { tilde.draw(); exit(0) }
         app.setActivationPolicy(.accessory)
         app.delegate = tilde

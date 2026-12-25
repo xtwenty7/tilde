@@ -1,8 +1,8 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.4:** tougher with strange videos, after an outside review of the code. it looks at every picture inside a video, not only the first, and if your own video ever makes tilde fall over, it throws its copy away and starts clean.
+**new in 1.5:** your wallpaper can keep moving on the lock screen. it's off until you switch on "alive on the lock screen" in the menu. it never covers the clock or the place where you type your password. macos 14 to 26 only: apple closed the door in 27, so there you keep the still.
 
-**1.3:** a new menu. flat, square, black and white, to match the site.
+**1.4:** tougher with strange videos, after an outside review of the code.
 
 1. open `tilde.dmg` and drag tilde onto the applications folder.
 2. the first time you open it, your mac will say it couldn't check it. press **done** (the blue button throws tilde away), then open system settings, **privacy & security**, scroll to the bottom and press **open anyway**. it asks if you're sure, so press **open anyway** again. you only do this once. apple charges $99 a year for that check, and tilde is free, so we skipped it.

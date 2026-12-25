@@ -16,7 +16,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/disk build/look
 
 for CHIP in arm64 x86_64; do
   echo "Compiling for $CHIP"
-  xcrun swiftc -O -swift-version 5 -parse-as-library -module-name TildeApp -sdk "$SDK" -target "$CHIP-apple-macos13.0" Tilde.swift Still.swift Menu.swift -o "build/$CHIP"
+  xcrun swiftc -O -swift-version 5 -parse-as-library -module-name TildeApp -sdk "$SDK" -target "$CHIP-apple-macos13.0" Tilde.swift Still.swift Lock.swift Menu.swift -o "build/$CHIP"
 done
 lipo -create build/arm64 build/x86_64 -output "$BIN"
 rm -f build/arm64 build/x86_64

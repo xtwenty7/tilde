@@ -4,7 +4,7 @@
  * It also snaps the fingers: the digits fly out, land as the black sun on the next screen, and that's where your picture goes.
  */
 import { $ } from "./dom.js";
-import { Ring, pose, N } from "./ring.js";
+import { Ring, pose, N, GROUND, RISE } from "./ring.js";
 import { hold, lines, snapping } from "./fingers.js";
 
 const FRAME = 1000 / 30, LAP = 46, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
@@ -16,7 +16,7 @@ export function Hero({ names, items, moving, failed }) {
 
   /* everything has to fit between the bar at the top and the words at the bottom. Measure the ring at every angle, spread it as wide as the window allows,
      then make fingertip to lowest slab as tall as that room */
-  const TIP = 1.433, SPAN = 9.2 * Math.tan(.155); let fitted; const room = () => {
+  const SPAN = 9.2 * Math.tan(.155), up_ = y => (y - GROUND - RISE) / SPAN, TIP = up_(1.61), MIDDLE = up_(.52); let fitted; const room = () => {
     if (fly) return fly.room;
     const small = phone(), a = W / H, words = small ? H * .90 : copy.offsetTop, key = `${W} ${H} ${words}`; if (fitted?.key === key) return fitted; const top = small ? .165 : Math.min(.10, 84 / H), upper = 1 - 2 * top, lower = 1 - 2 * clamp((words - 22) / H, .62, .96); let radius = 3, zoom, low;
     for (let n = 0; n < 4; n++) {
@@ -26,7 +26,7 @@ export function Hero({ names, items, moving, failed }) {
     zoom = Math.min(zoom, 1.06 * a * SPAN / (radius + .24)); const lift = (upper + lower) / 2 - (TIP + low) / 2 * zoom; return fitted = { key, radius, zoom, shift: [0, lift], fall: small ? [.10, 0] : [-1, -2] };
   };
   /* the sun stands behind the fingers. It comes up once, when the page opens */
-  const sun = (r, scale = 1) => { const up = soft(born / 1.9), R = Math.min(r.zoom * .5, .43 * W / H) * scale; return [.5 + r.shift[0] / 2, .5 + (r.shift[1] + r.zoom * .60) / 2 - (1 - up) ** 2 * R * 1.5, R, .12 + .88 * up]; };
+  const sun = (r, scale = 1) => { const up = soft(born / 1.9), R = Math.min(r.zoom * .5, .43 * W / H) * scale; return [.5 + r.shift[0] / 2, .5 + (r.shift[1] + r.zoom * MIDDLE) / 2 - (1 - up) ** 2 * R * 1.5, R, .12 + .88 * up]; };
   const at_ = (p, extra) => { const r = room(); return pose({ aspect: W / H, turn, drift: swing, sway: .045 * Math.sin(swing * .3) + (lean[0] - .5) * .16, nod: .02 * Math.sin(swing * .23) + (lean[1] - .5) * .05, zoom: r.zoom, radius: r.radius, shift: r.shift, pulls: p, ...extra }); };
 
   const seat = p => {
