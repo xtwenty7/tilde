@@ -27,7 +27,7 @@
 <main>
 <section class="stage" id="stage">
   <nav class="bar" aria-label="Main"><a class="logo" href="./" aria-label="Tilde, back to the start"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#f3f4f7"/><path d="M7.8 18.6c1.7-5 5.1-5.6 8.2-2.6s6.5 2.4 8.2-2.6" stroke="#101014" stroke-width="3.6"/></svg>Tilde</a><button id="motion" type="button" title="Stop or start everything that moves"></button><button id="alone" type="button" hidden></button></nav>
-  <div class="art"><div class="lens" id="lens"><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/last-light.webp" aria-label="Rings of light made of ones and zeros bend around a black hole"></video></div>
+  <div class="art"><div class="lens" id="lens"><div class="plate" id="plate"><div id="still"><noscript><img src="previews/last-light.webp" alt=""></noscript></div><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback aria-label="Rings of light made of ones and zeros bend around a black hole"></video><video id="sharp" muted loop playsinline disablepictureinpicture disableremoteplayback aria-hidden="true"></video><video id="grand" muted loop playsinline disablepictureinpicture disableremoteplayback aria-hidden="true"></video></div></div>
     <canvas class="orbit" id="orbit" role="img" aria-label="A silver hand drawn in ones and zeros, about to snap its fingers. Eight glass tiles circle it, one for each wallpaper"></canvas>
     <div class="wbar" id="wbar" hidden><b id="wname"></b><span id="hint"></span><button class="reframe" id="reframe" type="button"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5V17h14.5M2.5 7H17v14.5"/></svg>Reframe</button><button class="remove" id="remove" type="button" aria-label="Remove this picture" title="Remove this picture"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="view" id="view" hidden><canvas id="cv" role="img" aria-label="Your picture, drawn in moving ones and zeros"></canvas></div>
@@ -98,7 +98,7 @@
   </ol>
 
   <dl class="facts">
-    <div><dt>What it is</dt><dd>A free Mac app with the eight inside. 242 MB, for macOS 13 or later.</dd></div>
+    <div><dt>What it is</dt><dd>A free Mac app with the eight inside. 269 MB, for macOS 13 or later.</dd></div>
     <div><dt>What it can't do</dt><dd>Go online, or read any file except a video you hand it. macOS holds it to that.</dd></div>
     <div><dt>Your battery</dt><dd>It stops moving when windows cover it, when the screen sleeps and in Low Power Mode.</dd></div>
     <div><dt>Changed your mind?</dt><dd>Quit it and your old wallpaper is back. If yours was a moving one, you'll have to pick it again in System Settings.</dd></div>

@@ -37,7 +37,9 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;strok
 .menu{display:flex;flex-direction:column}
 .art{position:relative;overflow:hidden;border-radius:var(--r);background:#000;box-shadow:inset 0 0 0 1px var(--edge)}
 .lens{position:absolute;inset:0 auto auto 50%;transform:translateX(-50%);width:min(calc(var(--art)*1.62),76%);height:var(--art);overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 20% 80%,#0000),linear-gradient(#0000,#000 12% 74%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#0000,#000 20% 80%,#0000) intersect,linear-gradient(#0000,#000 12% 74%,#0000)}
-.lens.wide{width:min(calc(var(--art)*2.4),92%)}.lens video{position:absolute;display:block;max-width:none}
+.lens.wide{width:min(calc(var(--art)*2.4),92%)}.plate{position:absolute}.plate img,.plate video{position:absolute;display:block;inset:0;width:100%;height:100%;max-width:none}
+/* the full picture fades in over the tiny one, and the full clip over the light one */
+.plate img+img,#sharp,#grand{opacity:0;transition:opacity .3s}.plate img.here,#sharp.on,#grand.on{opacity:1}
 .copy{position:absolute;inset:auto 0 0;display:grid;justify-items:center;padding:0 20px var(--foot);text-align:center;pointer-events:none;transition:opacity .3s}.copy>*{pointer-events:auto}
 h1{font:270 var(--type)/1.1 var(--display);letter-spacing:-.035em;word-spacing:.02em;text-wrap:nowrap}h1 span{color:var(--quiet)}
 h2{font:300 clamp(24px,2.4vw,34px)/1.16 var(--display);letter-spacing:-.025em}h3{font-size:19px;line-height:1.3;font-weight:620;letter-spacing:-.018em}

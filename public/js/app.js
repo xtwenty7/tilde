@@ -7,7 +7,7 @@ import { setup, desk } from "./setup.js";
 import { dust } from "./dust.js";
 import { Hero } from "./hero.js";
 
-const stage = $("stage"), film = $("film"), lens = $("lens"), picks = $("picks"), list = $("list"), motion = $("motion"), shut = $("alone");
+const stage = $("stage"), plate = $("plate"), still = $("still"), film = $("film"), sharp = $("sharp"), grand = $("grand"), lens = $("lens"), picks = $("picks"), list = $("list"), motion = $("motion"), shut = $("alone");
 document.documentElement.classList.toggle("other", !isMac); document.documentElement.classList.toggle("touch", matchMedia("(hover:none)").matches);
 for (const e of document.querySelectorAll("[data-device]")) e.textContent = device;
 
@@ -16,18 +16,49 @@ const offer = () => el("div", { className: "saves" }, el("button", { className: 
 fill(list, SCENES.map(s => el("li", {}, el("button", { className: "pick", type: "button", data: { f: s.slug }, "aria-label": s.name, "aria-expanded": "false" }, icon(s.slug, 34)), el("div", { className: "more" }, el("h2", {}, s.name), el("p", {}, s.blurb), offer()))));
 
 /* ---- the picture in the middle ---- */
-let paused = matchMedia("(prefers-reduced-motion:reduce)").matches, now, seen = true; const got = {};
+let paused = matchMedia("(prefers-reduced-motion:reduce)").matches, now, seen = true, take = 0; const rest = ms => new Promise(r => setTimeout(r, ms));
 const moving = () => !paused && seen && awake();
-const play = () => !moving() || now === "make" ? film.pause() : film.src && film.play().catch(() => {});
-/* Safari won't play a video from a host that can't send part of a file, so fetch each clip whole, then play it */
-const clip = f => got[f] ??= fetch(`previews/${f}.mp4`).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(URL.createObjectURL).catch(() => { delete got[f]; return `previews/${f}.mp4`; });
+/* three clips can lie on the plate, each over the last: the light one, the full one, and for "see it big" one sharp enough for the whole screen. Only the top one runs */
+const layers = [film, sharp, grand], top = () => layers.findLast(v => v.classList.contains("on")) ?? film;
+const play = () => { const go = moving() && now !== "make" && !(ringed && now === HOME.slug), lead = top(); for (const v of layers) go && v === lead && v.src ? v.play().catch(() => {}) : v.pause(); };
+
+/* Every wallpaper has pictures of its own: a tiny one that is here almost at once, and the full one over it when it has come.
+   They are never shared, so on a slow connection one wallpaper can't be left standing in for another */
+const pictures = Object.fromEntries(SCENES.map(s => [s.slug, el("div", {}, el("img", { src: `previews/tiny-${s.slug}.webp`, alt: "" }))]));
+const picture = f => { const box = pictures[f]; return box.ready ??= new Promise(done => { const i = el("img", { alt: "" }); i.onload = () => { i.classList.add("here"); done(); }; i.onerror = () => { i.remove(); delete box.ready; done(); }; i.src = `previews/${f}.webp`; box.append(i); }); };
+
+/* Safari won't play a video from a host that can't send part of a file, so each clip is fetched whole, then played.
+   Look away before it's here and the download stops, so the next one gets the whole connection. The desktop further down keeps the ones it asked for */
+const clips = {};
+const clip = (f, keep = false) => {
+  const c = clips[f] ??= { stop: new AbortController() }; c.keep ||= keep;
+  return c.url ??= fetch(`previews/${f}.mp4`, { signal: c.stop.signal }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { c.here = true; return URL.createObjectURL(b); }).catch(() => { if (clips[f] === c) delete clips[f]; return `previews/${f}.mp4`; });
+};
+const leave = () => { take++; for (const [f, c] of Object.entries(clips)) if (!c.here && !c.keep) { delete clips[f]; c.stop.abort(); } };
+/* lay a clip over the one that's running, joining in at the same moment */
+const join = async (v, f, over) => {
+  const u = await clip(f); if (over()) return; const under = top(), next = e => new Promise(r => v.addEventListener(e, r, { once: true })); v.src = u;
+  if (under.src && under !== v) { await next("loadedmetadata"); if (over()) return; const there = next("seeked"); under.pause(); v.currentTime = under.currentTime; await there; if (over()) return; }
+  v.classList.add("on"); play();
+};
+const big = () => stage.classList.contains("alone") && !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"');
+/* the light clip first, so it moves as soon as it can. Then the full one, or the big one if the picture has the window to itself */
+const roll = async f => {
+  const mine = ++take, over = () => mine !== take;
+  if (!clips[f]?.here) {
+    if (!clips["light-" + f]?.here && !held && now !== HOME.slug) { await rest(420); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
+    const u = await clip("light-" + f); if (over()) return; film.src = u; play(); if (!stage.classList.contains("alone")) { await rest(900); if (over()) return; }
+  }
+  if (!big() || !film.src) await join(sharp, f, over); if (!over()) grow(f);
+};
+const grow = f => { const mine = take; if (big() && !grand.src && top().src) join(grand, "big-" + f, () => mine !== take); };
 
 /* Small, the lens shows the best part of the picture around its subject. Big, the picture fills the window and the subject stays in it */
 const frame = () => {
   if (now === "make") return maker.fit();
   const big = stage.classList.contains("alone"), s = find(now) ?? HOME; lens.classList.toggle("wide", s === HOME);
   const W = lens.clientWidth, H = lens.clientHeight, [x, y, part] = big ? [s.lens[0], .5, 1] : s.lens, k = Math.max(H / 2234 / part, big ? W / 3456 : 0), w = k * 3456, h = k * 2234, keep = (v, box, full) => big ? Math.min(0, Math.max(box - full, v)) : v;
-  for (const [n, v] of [["width", w], ["height", h], ["left", keep(W / 2 - x * w, W, w)], ["top", keep(H / 2 - y * h, H, h)]]) film.style.setProperty(n, v.toFixed(1) + "px");
+  for (const [n, v] of [["width", w], ["height", h], ["left", keep(W / 2 - x * w, W, w)], ["top", keep(H / 2 - y * h, H, h)]]) plate.style.setProperty(n, v.toFixed(1) + "px");
 };
 
 /* the hand and its ring. If this browser can't draw it, the icons float around the old picture instead */
@@ -50,15 +81,15 @@ if (!isMac) $("own").classList.remove("two");
 $("own").onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); snap(); };
 stage.addEventListener("click", e => { if (now === HOME.slug && !e.target.closest("a, button, .more, .copy *, .bar") && hero.on(e.clientX, e.clientY)) snap(); });
 
-async function show(f) {
+function show(f) {
   const mine = f === "make"; if (f !== now) clearTimeout(soon); stage.classList.toggle("making", mine); picks.hidden = lens.hidden = mine; hero.hide(mine || stage.classList.contains("alone")); maker.reveal(mine); if (mine) alone(false);
-  if (mine) { now = f; held = false; film.pause(); return maker.start(); }
+  if (mine) { now = f; held = false; leave(); play(); return maker.start(); }
   const s = find(f) ?? HOME, first = !now; f = now = s.slug; if (s === HOME) held = false;
   stage.classList.toggle("open", s !== HOME); for (const b of list.querySelectorAll(".pick")) b.setAttribute("aria-expanded", b.dataset.f === f);
-  hero.open(SCENES.indexOf(s), { bring: first }); dust.open(list.querySelector("[aria-expanded=true]+.more")); if (ringed && s === HOME) return film.pause();
-  film.removeAttribute("src"); const reel = s.clip ?? f; film.poster = `previews/${reel}.webp`; film.load(); frame(); film.setAttribute("aria-label", s.alt); if (!first && !calm.matches) film.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
-  if (paused) return; if (!got[reel] && !held && s !== HOME) { await new Promise(r => setTimeout(r, 420)); if (now !== f) return; }        // a glance costs nothing: the clip is only fetched for someone who stays
-  const u = await clip(reel); if (now === f) { film.src = u; play(); }
+  hero.open(SCENES.indexOf(s), { bring: first }); dust.open(list.querySelector("[aria-expanded=true]+.more")); leave(); if (ringed && s === HOME) return play();
+  const reel = s.clip ?? f; for (const v of layers) { v.classList.remove("on"); v.removeAttribute("src"); v.load(); }
+  fill(still, pictures[reel]); picture(reel); frame(); film.setAttribute("aria-label", s.alt); if (!first && !calm.matches) plate.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+  if (!paused) roll(reel);
 }
 const route = hash => { try { history.replaceState(null, "", hash || location.pathname); } catch { } };
 
@@ -75,7 +106,7 @@ document.addEventListener("click", e => { if (held && now !== "make" && !stage.c
 
 /* ---- the picture by itself ---- */
 function alone(on) {
-  if (on === stage.classList.contains("alone")) return; if (on) { held = true; route("#" + now); } stage.classList.toggle("alone", on); shut.hidden = !on; document.documentElement.classList.toggle("full", on); hero.hide(on); frame();
+  if (on === stage.classList.contains("alone")) return; if (on) { held = true; route("#" + now); } stage.classList.toggle("alone", on); shut.hidden = !on; document.documentElement.classList.toggle("full", on); hero.hide(on); frame(); grow((find(now) ?? HOME).clip ?? now);
   if (on) { scrollTo(0, 0); shut.focus(); } else list.querySelector("[aria-expanded=true]")?.focus({ preventScroll: true });
 }
 fill(shut, icon("close", 18), "Back to the wall"); shut.onclick = () => alone(false);
@@ -83,7 +114,7 @@ addEventListener("keydown", e => { if (e.key !== "Escape") return; if (stage.cla
 
 /* ---- the one button at the top ---- */
 const label = () => fill(motion, icon(paused ? "play" : "pause", 18), paused ? "Carry on" : "Hold still");
-motion.onclick = () => { paused = !paused; label(); settle(); if (now !== "make" && !film.src) show(now); }; label();
+motion.onclick = () => { paused = !paused; label(); settle(); if (now !== "make" && !top().src) show(now); }; label();
 
 /* ---- stop drawing when nobody is looking ---- */
 const settle = () => { stage.classList.toggle("still", !moving()); play(); maker.tick(); desk.play(); dust.tick(); hero.tick(); };
@@ -92,9 +123,9 @@ new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observ
 new ResizeObserver(() => { if (now) { frame(); hero.fit(); dust.fit(); } }).observe(lens.parentNode);
 dust.init(moving); hero.start();
 
-setup({ clip, calm: () => paused || !awake() });
+setup({ clip: f => clip(f, true), calm: () => paused || !awake() });
 const go = () => { const h = location.hash.slice(1); if (!h || h === "make" || find(h)) { held = !!find(h); show(h); if (held) desk.scene(find(h)); } };
 const at = location.hash.slice(1); at === "make" || find(at) ? go() : show(""); settle(); addEventListener("hashchange", go);
 
-/* the stills are small, so have them ready before anyone picks */
-addEventListener("load", () => setTimeout(() => SCENES.forEach(s => { new Image().src = `previews/${s.slug}.webp`; }), 600));
+/* bring the full pictures in before anyone picks. One at a time, and never while someone is waiting for a clip */
+addEventListener("load", async () => { for (const s of SCENES) { do await rest(600); while (now !== HOME.slug); await picture(s.slug); } });

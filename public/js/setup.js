@@ -4,11 +4,12 @@ import { isMac } from "./env.js";
 import { SCENES, find } from "./scenes.js";
 
 const video = $("desk"), screen = $("screen"), eight = $("eight"), calm = matchMedia("(prefers-reduced-motion:reduce)"), wait = ms => new Promise(r => setTimeout(r, ms));
-let ctx, near = false, up = "last-light", look = null, held = false, loaded, turn = 0;
+let ctx, near = false, up = "last-light", look = null, held = false, loaded, shown = "last-light", turn = 0; const peeks = {};
 
 /* what the little window says, and which tile is the bright one */
 const face = () => {
-  const s = find(look ?? up); $("peek").hidden = !s; if (s) $("peek").src = `previews/peek-${s.slug}.webp`;
+  /* each wallpaper has its own little picture, so a slow one can't leave the last one up */
+  const s = find(look ?? up), old = $("peek"), pic = s ? peeks[s.slug] ??= el("img", { src: `previews/peek-${s.slug}.webp`, width: 744, height: 468, alt: "" }) : old; if (pic !== old) { old.removeAttribute("id"); pic.id = "peek"; old.replaceWith(pic); } pic.hidden = !s;
   $("pname").textContent = s?.name ?? "Nothing up yet"; $("pstate").textContent = !s ? "Pick one" : s.slug !== up ? "Click to hang it" : held ? "Holding still" : "On your wall";
   for (const b of eight.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.s === up);
   fill($("phold"), icon(held ? "play" : "pause", 14), held ? "Carry on" : "Hold still"); $("phold").disabled = $("pdown").disabled = !up;
@@ -23,8 +24,9 @@ const hang = async (slug, blink = true) => {
 export const desk = {
   scene(s) { if (s.slug !== up) hang(s.slug, false); },
   async load() {
-    if (!near || !up || loaded === up) return; const slug = loaded = up, still = new Image(); still.src = `previews/${slug}.webp`; await still.decode().catch(() => {}); if (loaded !== slug) return;
-    video.removeAttribute("src"); video.poster = still.src; video.load(); if (ctx.calm()) { loaded = null; return; }
+    if (!near || !up || loaded === up) return; const slug = loaded = up, picture = async size => { const i = new Image(); i.src = `previews/${size}${slug}.webp`; await i.decode().catch(() => {}); return i.src; };
+    if (shown !== slug) { const tiny = await picture("tiny-"); if (loaded !== slug) return; shown = slug; video.removeAttribute("src"); video.poster = tiny; video.load(); }
+    picture("").then(u => { if (shown === slug && up === slug) video.poster = u; }); if (ctx.calm()) { loaded = null; return; }
     ctx.clip(slug).then(u => { if (loaded === slug) { video.src = u; desk.play(); } });
   },
   play() { if (!ctx) return; if (!near || !up || held || ctx.calm()) return video.pause(); if (!video.src) return void desk.load(); video.play().catch(() => {}); },
