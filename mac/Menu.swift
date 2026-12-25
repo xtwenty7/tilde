@@ -294,7 +294,7 @@ final class Peep: NSView {
         let next = AVQueuePlayer()
         next.isMuted = true
         next.preventsDisplaySleepDuringVideoPlayback = false
-        loop = AVPlayerLooper(player: next, templateItem: AVPlayerItem(url: film))
+        loop = AVPlayerLooper(player: next, templateItem: AVPlayerItem(asset: Store.sealed(film)))
         let over = AVPlayerLayer(player: next)
         over.videoGravity = .resizeAspectFill
         over.frame = bounds

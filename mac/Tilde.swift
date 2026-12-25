@@ -19,11 +19,13 @@ import UniformTypeIdentifiers
 struct Piece: Decodable, Sendable { let slug: String, name: String, sha256: String, bytes: Int }
 
 enum Trouble: LocalizedError {
-    case damaged, notAVideo
+    case damaged, notAVideo, tooBig, fell
     var errorDescription: String? {
         switch self {
         case .damaged: return "that wallpaper is damaged. install tilde again"
         case .notAVideo: return "tilde can't play that. use an mp4 or mov"
+        case .tooBig: return "too big. keep it under 8192 pixels and 4 gb"
+        case .fell: return "that one made tilde fall over. try another"
         }
     }
 }
@@ -71,21 +73,45 @@ enum Store {
         guard genuine(film, piece) else { throw Trouble.damaged }
         return film
     }
+
+    // MARK: a video from outside. This is the one thing tilde takes from strangers, so it goes through a narrow door
+
+    /// Bigger than any screen, and small enough not to choke the Mac.
+    static let widest: CGFloat = 8192, heaviest = 4 << 30
+    static func fits(_ size: CGSize) -> Bool { [abs(size.width), abs(size.height)].allSatisfy { $0.isFinite && $0 >= 16 && $0 <= widest } }
+    /// A film that isn't allowed to point at any other file or address. A .mov can, and the sandbox would stop it going online, but it shouldn't get to ask.
+    static func sealed(_ film: URL) -> AVURLAsset { AVURLAsset(url: film, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue]) }
+    /// An ordinary file of a sensible size. Not a link, a folder or an empty one.
+    static func plain(_ url: URL) throws {
+        guard url.isFileURL, let facts = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), facts.isRegularFile == true, let weight = facts.fileSize, weight > 0 else { throw Trouble.notAVideo }
+        guard weight <= heaviest else { throw Trouble.tooBig }
+    }
+    /// Something macOS can play, with a picture that fits.
+    static func watchable(_ url: URL) async throws {
+        try plain(url)
+        let film = sealed(url)
+        guard (try? await film.load(.isPlayable)) == true, let track = (try? await film.loadTracks(withMediaType: .video))?.first, let size = try? await track.load(.naturalSize) else { throw Trouble.notAVideo }
+        guard fits(size) else { throw Trouble.tooBig }
+    }
+
     static func adopt(_ url: URL) async throws -> URL {
         let allowed = url.startAccessingSecurityScopedResource()
         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
-        let film = AVURLAsset(url: url)
-        guard (try? await film.load(.isPlayable)) == true, let tracks = try? await film.loadTracks(withMediaType: .video), !tracks.isEmpty else { throw Trouble.notAVideo }
+        try plain(url)
 
-        // copy first and swap second, so a full disk can't lose the one you had
+        // Copy first and look second, so the file that was checked is the one that gets played, whatever happens to the original.
+        // Each copy has its own name, so two in a row can't get mixed up. Swap last, so a full disk can't lose the one you had
         let files = FileManager.default, tail = url.pathExtension.lowercased() == "mov" ? "mov" : "mp4"
-        let new = folder.appendingPathComponent("new." + tail), home = folder.appendingPathComponent("yours." + tail)
-        try? files.removeItem(at: new)
-        do { try files.copyItem(at: url, to: new) } catch { try? files.removeItem(at: new); throw error }
+        let new = folder.appendingPathComponent("new-" + UUID().uuidString + "." + tail), home = folder.appendingPathComponent("yours." + tail)
+        do {
+            try files.copyItem(at: url, to: new)
+            try await watchable(new)
+            try Task.checkCancellation()                                     // you've picked something else meanwhile
+        } catch { try? files.removeItem(at: new); throw error }
         for old in ["yours.mp4", "yours.mov", "yours.jpg"] { try? files.removeItem(at: folder.appendingPathComponent(old)) }
         try files.moveItem(at: new, to: home)
 
-        let artist = AVAssetImageGenerator(asset: AVURLAsset(url: home))
+        let artist = AVAssetImageGenerator(asset: sealed(home))
         artist.appliesPreferredTrackTransform = true
         artist.maximumSize = CGSize(width: 1100, height: 1100)
         if let shot = try? await artist.image(at: .zero).image, let jpg = NSBitmapImageRep(cgImage: shot).representation(using: .jpeg, properties: [.compressionFactor: 0.85]) { try? jpg.write(to: yourPoster) }
@@ -93,9 +119,13 @@ enum Store {
     }
 
     /// Version 0.1 downloaded its wallpapers. They're inside the app now, so the old copies can go.
-    static func sweep() { for piece in pieces { try? FileManager.default.removeItem(at: folder.appendingPathComponent(piece.slug + ".mp4")) } }
+    /// So can a copy that was left half done.
+    static func sweep() {
+        for piece in pieces { try? FileManager.default.removeItem(at: folder.appendingPathComponent(piece.slug + ".mp4")) }
+        for old in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where old.hasPrefix("new-") || old.hasPrefix("new.") { try? FileManager.default.removeItem(at: folder.appendingPathComponent(old)) }
+    }
 
-    /// `Tilde --check`: every part is here, every wallpaper is genuine, and a damaged one is refused.
+    /// `Tilde --check`: every part is here, every wallpaper is genuine, a damaged one is refused, and so are files that only look like videos.
     static func check() -> Bool {
         var fine = true
         func say(_ ok: Bool, _ what: String) { print((ok ? "ok    " : "FAIL  ") + what); fine = fine && ok }
@@ -110,8 +140,45 @@ enum Store {
             data[data.count / 2] ^= 1
             say((try? data.write(to: bad)) != nil && !genuine(bad, piece), "the same file with one bit changed is refused")
         } else { say(false, "couldn't make a damaged copy to test with") }
+        for (ok, what) in door() { say(ok, what) }
         for font in Look.fonts { say(NSFont(name: font, size: 12) != nil, "font \(font)") }
         return fine
+    }
+    private final class Slate: @unchecked Sendable { var said: [(Bool, String)]? }
+    /// Knocks on that narrow door with things that shouldn't get in, and one that should.
+    private static func door() -> [(Bool, String)] {
+        let files = FileManager.default, place = folder.appendingPathComponent("check", isDirectory: true), slate = Slate()
+        try? files.removeItem(at: place)
+        try? files.createDirectory(at: place, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: place) }
+        func at(_ name: String) -> URL { place.appendingPathComponent(name) }
+        guard let piece = pieces.first, let real = try? Data(contentsOf: part(piece.slug, "preview.mp4")) else { return [(false, "couldn't make files to knock with")] }
+        let junk: [UInt8] = (0..<60_000).map { (n: Int) -> UInt8 in UInt8(truncatingIfNeeded: (n * 197) + (n >> 7)) }
+        var noise = Data(real.prefix(32))
+        noise.append(contentsOf: junk)
+        let made: [(String, Data)] = [("real.mp4", real), ("empty.mp4", Data()), ("cut.mp4", Data(real.prefix(2048))), ("noise.mp4", noise), ("words.mp4", Data("#EXTM3U\n#EXTINF:10,\nhttp://127.0.0.1:9/one.ts\n#EXT-X-ENDLIST\n".utf8))]
+        for (name, data) in made where (try? data.write(to: at(name))) == nil { return [(false, "couldn't write \(name)")] }
+        try? files.createSymbolicLink(at: at("link.mp4"), withDestinationURL: at("real.mp4"))
+        try? files.createDirectory(at: at("folder.mp4"), withIntermediateDirectories: true)
+        let knocks: [(String, Bool, String)] = [("real.mp4", true, "a real video is let in"), ("empty.mp4", false, "an empty file is refused"), ("cut.mp4", false, "a video cut short is refused"),
+            ("noise.mp4", false, "noise that starts like a video is refused"), ("words.mp4", false, "a playlist dressed as a video is refused"), ("link.mp4", false, "a link to a video is refused"), ("folder.mp4", false, "a folder with a video's name is refused")]
+        let links = knocks.map { (at($0.0), $0.1, $0.2) }
+        let bell = DispatchSemaphore(value: 0)
+        Task.detached {
+            var said: [(Bool, String)] = []
+            for (url, welcome, what) in links {
+                let gotIn: Bool
+                do { try await Store.watchable(url); gotIn = true } catch { gotIn = false }
+                said.append((gotIn == welcome, what))
+            }
+            slate.said = said
+            bell.signal()
+        }
+        let late = Date().addingTimeInterval(60)
+        var rang = false
+        while !rang, Date() < late { RunLoop.main.run(until: Date().addingTimeInterval(0.02)); rang = bell.wait(timeout: .now() + 0.03) == .success }
+        let sizes = fits(CGSize(width: 3456, height: 2234)) && fits(CGSize(width: -1080, height: 1920)) && !fits(CGSize(width: 20000, height: 100)) && !fits(.zero) && !fits(CGSize(width: CGFloat.nan, height: 900))
+        return (rang ? slate.said ?? [] : [(false, "the door didn't answer in a minute")]) + [(sizes, "sizes no screen has are refused")]
     }
 }
 
@@ -189,7 +256,7 @@ final class Wall: NSWindow {
         CATransaction.setDisableActions(true)
         room.addSublayer(layer)
         CATransaction.commit()
-        loop = AVPlayerLooper(player: next, templateItem: AVPlayerItem(url: film))
+        loop = AVPlayerLooper(player: next, templateItem: AVPlayerItem(asset: Store.sealed(film)))
         player = next
         picture = layer
     }
@@ -233,6 +300,8 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     private var closed = Date.distantPast
     private lazy var panel: Panel = makePanel()
 
+    func applicationWillFinishLaunching(_ note: Notification) { Store.sweep() }
+    func applicationWillTerminate(_ note: Notification) { memory.removeObject(forKey: "trying") }
     func applicationDidFinishLaunching(_ note: Notification) {
         if let button = item.button {
             button.image = Look.mark
@@ -253,9 +322,17 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] { system.addObserver(self, selector: #selector(dozed), name: name, object: nil) }
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] { system.addObserver(self, selector: #selector(woke), name: name, object: nil) }
 
-        Store.sweep()
         if Store.yourFilm != nil { poster = NSImage(contentsOf: Store.yourPoster) ?? Look.mark }
         if job != nil { return }                                             // it was opened with a video, which is already on its way
+        if memory.bool(forKey: "trying") {                                   // it went down while putting something up, so don't walk into the same wall at every login
+            for key in ["trying", "hung"] { memory.removeObject(forKey: key) }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                self.trouble = Trouble.fell.errorDescription
+                self.openMenu(keep: true)
+            }
+            return
+        }
         let known = Set(Store.pieces.map(\.slug) + (Store.yourFilm == nil ? [] : [Store.yours]))
         let last = memory.string(forKey: "hung")
         if let last, known.contains(last) { hang(last, again: true) } else if last != nil, let first = Store.pieces.first {
@@ -288,9 +365,12 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
                 self.film = found
                 self.up = slug
                 self.memory.set(slug, forKey: "hung")
+                self.memory.set(true, forKey: "trying")                      // taken away once it has been up for a moment
                 if !again { self.hold(false) }
                 await self.blink { self.walls.forEach { $0.play(found) } }
                 if let under = await Store.still(found, slug), !Task.isCancelled { await self.still.put(under, fresh: !again) }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if !Task.isCancelled { self.memory.removeObject(forKey: "trying") }
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 self.trouble = error.localizedDescription.lowercased()
@@ -301,7 +381,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     func takeDown() {
         job?.cancel()
         (up, look, film, trouble) = (nil, nil, nil, nil)
-        memory.removeObject(forKey: "hung")
+        for key in ["trying", "hung"] { memory.removeObject(forKey: key) }
         hold(false)
         job = Task { [weak self] in
             guard let self else { return }

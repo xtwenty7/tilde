@@ -48,6 +48,7 @@ test("the Mac app can only do two things, and its list matches its shelf", async
   const list = JSON.parse(await text("mac/shelf/list.json")); assert.deepEqual(list.map(x => x.slug), SCENES.map(s => s.slug)); assert.deepEqual(list.map(x => x.name), SCENES.map(s => s.name.toLowerCase()));
   for (const x of list) { const b = await readFile(at(`mac/shelf/${x.slug}/wallpaper.mp4`)); assert.equal(b.length, x.bytes, x.slug); assert.equal(createHash("sha256").update(b).digest("hex"), x.sha256, x.slug); for (const f of ["preview.mp4", "poster.jpg", "icon.png"]) await stat(at(`mac/shelf/${x.slug}/${f}`)); }
   for (const f of ["mac/Tilde.swift", "mac/Still.swift", "mac/Menu.swift"]) assert.ok(!/URLSession|NWConnection|WKWebView|Process\(\)|NSAppleScript/.test(await text(f)), `${f} reaches for the internet or another program`);
+  const app = (await Promise.all(["mac/Tilde.swift", "mac/Still.swift", "mac/Menu.swift"].map(text))).join("\n"); assert.equal(app.match(/AVURLAsset\(url/g).length, 1, "every video is opened in one place"); assert.match(app, /AVAssetReferenceRestrictions\.forbidAll/, "and may not point anywhere else"); assert.ok(!/AVPlayerItem\(url:|AVPlayer\(url:/.test(app), "nothing plays a file without going through it");
 });
 
 test("the release is built from this code by pinned steps", async () => {

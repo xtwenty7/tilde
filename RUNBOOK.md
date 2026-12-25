@@ -22,7 +22,7 @@ git add -A && git commit -m "What changed" && git push
 npm run deploy         # runs the tests again, then publishes
 ```
 
-Then check it from outside. It takes about three minutes, and the last line should say `0 failed`:
+Then check it from outside. It takes about five minutes, and the last line should say `0 failed`:
 
 ```sh
 python3 tests/abuse_checks.py | tee evidence/$(date +%F)-abuse-checks-live.txt
@@ -61,7 +61,7 @@ Every line has four fields: `t`, `level`, `event` and `code`. **If you ever see 
 | `rate_limited` | Someone went over 10 a minute | Nothing, unless it lasts for hours. Then go to B |
 | `worker_error` | Our own code failed | Look at it today. `limiter_missing` means the rate limits aren't set up, and the endpoint has shut itself |
 
-Running `tests/abuse_checks.py` leaves about 70 lines. That's you.
+Running `tests/abuse_checks.py` leaves about 100 lines. That's you.
 
 ### Regular jobs
 
@@ -100,7 +100,7 @@ The project has no keys or tokens in it today. If one is ever needed, use `npx w
 
 The site itself is safe. Static files don't run our code, and the log can't fill up, because it takes 60 lines a minute of each kind. What a flood can use up is the free daily allowance of Worker requests, and **refused requests count towards it too**.
 
-1. **Check it isn't you.** `tests/abuse_checks.py` looks exactly like this for three minutes.
+1. **Check it isn't you.** `tests/abuse_checks.py` looks exactly like this for five minutes.
 2. **Check nothing got through.** Every line should still have only the four fields.
 3. **Decide if it matters.** The Worker's page in Cloudflare shows the number of requests. If it's nowhere near the daily allowance, leave it alone.
 4. **If it does matter, switch the endpoint off.** This publishes the same site with no code behind it, so there's nothing left to flood:

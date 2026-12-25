@@ -85,7 +85,7 @@ src/worker.js    the only code that runs on the server: POST /api/report
 engine/          the picture engine, and the libraries it bundles
 scripts/         build, set-repo
 test/            unit tests, browser tests, test pictures
-tests/           abuse_checks.py, which runs against the live site, and make_fixtures.py, which makes hostile pictures to try by hand
+tests/           abuse_checks.py, which runs against the live site, and make_fixtures.py and make_videos.py, which make hostile pictures and videos to try by hand
 wrangler.static.jsonc   the site with no code behind it, for emergencies (see RUNBOOK.md)
 ```
 

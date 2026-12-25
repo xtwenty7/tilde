@@ -197,8 +197,9 @@ extension Store {
         let yours = "\(Int(facts?.contentModificationDate?.timeIntervalSince1970 ?? 0))-\(facts?.fileSize ?? 0)"
         let place = folder.appendingPathComponent(mark + slug + "-" + (pieces.first { $0.slug == slug }.map { String($0.sha256.prefix(10)) } ?? yours) + ".jpg")
         if FileManager.default.fileExists(atPath: place.path) { return place }
-        let artist = AVAssetImageGenerator(asset: AVURLAsset(url: film))
+        let artist = AVAssetImageGenerator(asset: sealed(film))
         artist.appliesPreferredTrackTransform = true
+        artist.maximumSize = CGSize(width: 7680, height: 7680)               // no screen needs more, and a huge one could eat the memory
         guard let shot = try? await artist.image(at: .zero).image,
               let jpg = NSBitmapImageRep(cgImage: shot).representation(using: .jpeg, properties: [.compressionFactor: 0.92]) else { return nil }
         do { try jpg.write(to: place, options: .atomic) } catch { return nil }

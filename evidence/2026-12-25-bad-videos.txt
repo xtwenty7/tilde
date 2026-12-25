@@ -1,0 +1,17 @@
+$ python3 tests/make_videos.py --try
+
+tilde 1.2.1, on macOS 26.7. The menu should pop open by itself with an orange message each time one is refused.
+
+  PASS  01 cut in half.mp4                           its picture went up
+  PASS  02 no contents page.mp4                      nothing went up
+  PASS  03 thirty thousand pixels.mp4                nothing went up
+  PASS  04 four billion frames.mp4                   nothing went up
+  PASS  05 boxes in boxes.mp4                        nothing went up
+  PASS  06 a box that ends before it starts.mp4      nothing went up
+  PASS  07 points at the internet.mov                nothing went up
+  PASS  08 points at your files.mov                  nothing went up
+  PASS  09 a playlist in disguise.mp4                nothing went up
+  PASS  10 noise.mp4                                 nothing went up
+  PASS  0 new crash reports
+
+All good: 0 calls to the outside.

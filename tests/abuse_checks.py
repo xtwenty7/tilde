@@ -5,12 +5,13 @@ Knocks on the live site the way an attacker would, and checks that every door st
     python3 tests/abuse_checks.py                                  the live site
     python3 tests/abuse_checks.py --base http://127.0.0.1:8787     a local copy, after: npm run dev
 
-Needs nothing but Python 3.8 or newer. Takes two to three minutes, nearly all of it waiting for the
-rate limit to reset. Only run it against a site you own. It sends about 90 small requests.
+Needs nothing but Python 3.8 or newer. Takes three to five minutes, nearly all of it waiting for the
+rate limit to reset. Only run it against a site you own. It sends about 120 small requests. Add --burst for the rate limit alone.
 
 It never prints your address, and the log entries it causes hold a reason code and nothing else.
 """
 import argparse
+import http.client
 import json
 import re
 import ssl
@@ -18,6 +19,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 
 LIVE = "https://tilde-wallpapers.tilde-live.workers.dev"
@@ -117,12 +119,66 @@ def security_headers(where, h, page):
     check(where, not missing, f"{len(want)} of {len(want)}" if not missing else "missing: " + ", ".join(missing))
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Abuse checks for Tilde")
-    ap.add_argument("--base", default=LIVE)
-    base = ap.parse_args().base.rstrip("/")
-    print(f"Tilde abuse checks\n  target    {base}\n  endpoint  POST {LOG_ENDPOINT}\n  started   {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC")
+def seen_as(base, times=8):
+    """How many visitors, at how many Cloudflare locations, we look like when every request makes a new connection. Neither is named."""
+    who, where = set(), set()
+    for _ in range(times):
+        status, _, body = request(base, "/cdn-cgi/trace")
+        facts = dict(line.split("=", 1) for line in body.decode("utf-8", "replace").splitlines() if "=" in line) if status == 200 else {}
+        if "ip" in facts:
+            ip = facts["ip"]
+            who.add(":".join(ip.split(":")[:4]) if ":" in ip else ip)       # a home's IPv6 /64 is one visitor, as in src/worker.js
+            where.add(facts.get("colo", "?"))
+    return len(who), len(where)
 
+
+def one_line(base, times):
+    """The same request again and again down one connection, the way a browser does it."""
+    at = urlsplit(base)
+    line = (http.client.HTTPSConnection if at.scheme == "https" else http.client.HTTPConnection)(at.netloc, timeout=30)
+    got = []
+    for _ in range(times):
+        line.request("POST", LOG_ENDPOINT, json.dumps(GOOD), {"User-Agent": AGENT, "Content-Type": "application/json", "Origin": base})
+        r = line.getresponse()
+        r.read()
+        got.append((r.status, r.getheader("Retry-After")))
+    line.close()
+    return got
+
+
+def burst(base):
+    section("6. A rapid burst trips the rate limit")
+    pause(61)
+    t = time.time()
+    got = one_line(base, 25)
+    codes = [c for c, _ in got]
+    ok, no = codes.count(204), codes.count(429)
+    print(f"  ....  25 requests down one connection in {time.time() - t:.1f}s: " + " ".join(map(str, codes)))
+    check("the first ones get through", codes[0] == 204, f"{ok} accepted")
+    check("then it answers 429", no > 0, f"{no} refused, starting at request {codes.index(429) + 1}" if no else "never refused")
+    check("nothing but 204 and 429", ok + no == len(codes))
+    check("still refusing at the end", codes[-1] == 429)
+    check("429 says when to come back", no > 0 and all(after == "60" for c, after in got if c == 429), "Retry-After: 60")
+    if ok > 20:
+        warn("more got through than expected", "Cloudflare's limit is approximate, but 10 is the target")
+
+    section("7. The same burst, with a new connection every time")
+    visitors, places = seen_as(base)
+    if visitors:
+        print(f"  ....  Cloudflare sees you as {visitors} visitor{'' if visitors == 1 else 's'}, at {places} location{'' if places == 1 else 's'}")
+    pause(61)
+    t = time.time()
+    codes = [request(base, LOG_ENDPOINT, "POST", json.dumps(GOOD).encode(), {"Content-Type": "application/json", "Origin": base})[0] for _ in range(40)]
+    ok, no = codes.count(204), codes.count(429)
+    print(f"  ....  40 requests in {time.time() - t:.1f}s: " + " ".join(map(str, codes)))
+    check("nothing but 204 and 429", ok + no == len(codes))
+    if ok > 20:
+        warn(f"{ok} of 40 got through", "known, and accepted: Cloudflare doesn't always add up separate connections. See T7 in THREAT_MODEL.md")
+    else:
+        check("then it answers 429", no > 0, f"{ok} accepted, {no} refused")
+
+
+def everything_else(base):
     section("1. Security headers on live responses")
     for path, status, page in (("/", 200, True), ("/js/app.js", 200, True), ("/previews/share.jpg", 200, True), ("/previews/last-light.mp4", 200, True), ("/no-such-page", 404, True)):
         s, h, _ = request(base, path, method="HEAD" if path.endswith((".mp4", ".jpg")) else "GET")
@@ -193,20 +249,18 @@ def main():
     s, _, b = report(base)
     check("known reason code", s == 204 and not b, str(s))
 
-    section("6. A rapid burst trips the rate limit")
-    pause(61)
-    t = time.time()
-    got = [request(base, LOG_ENDPOINT, "POST", json.dumps(GOOD).encode(), {"Content-Type": "application/json", "Origin": base}) for _ in range(40)]
-    codes = [g[0] for g in got]
-    ok, no = codes.count(204), codes.count(429)
-    print(f"  ....  40 requests in {time.time() - t:.1f}s: " + " ".join(map(str, codes)))
-    check("the first ones get through", codes[0] == 204, f"{ok} accepted")
-    check("then it answers 429", no > 0, f"{no} refused, starting at request {codes.index(429) + 1}" if no else "never refused")
-    check("nothing but 204 and 429", ok + no == 40)
-    check("still refusing at the end", codes[-1] == 429)
-    check("429 says when to come back", no > 0 and all(g[1].get("retry-after") == "60" for g in got if g[0] == 429), "Retry-After: 60")
-    if ok > 20:
-        warn("more got through than expected", "Cloudflare's limit is approximate, but 10 is the target")
+
+def main():
+    ap = argparse.ArgumentParser(description="Abuse checks for Tilde")
+    ap.add_argument("--base", default=LIVE)
+    ap.add_argument("--burst", action="store_true", help="only the rate limit, sections 6 and 7")
+    a = ap.parse_args()
+    base = a.base.rstrip("/")
+    print(f"Tilde abuse checks\n  target    {base}\n  endpoint  POST {LOG_ENDPOINT}\n  started   {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC")
+
+    if not a.burst:
+        everything_else(base)
+    burst(base)
 
     print(f"\n{passed} passed, {failed} failed, {warned} warning{'' if warned == 1 else 's'}   finished {datetime.now(timezone.utc):%H:%M:%S} UTC")
     return 1 if failed else 0
