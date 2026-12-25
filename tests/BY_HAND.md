@@ -14,7 +14,7 @@ Switch on "alive on the lock screen" first. Lock with ctrl + cmd + Q.
 | # | Do this | It should | What you saw |
 | --- | --- | --- | --- |
 | 1 | Lock. Type a wrong password, then the right one | Never hide the box or the clock, and be gone the moment you're in | |
-| 2 | Lock. Plug in a monitor, or pull one out. An iPad as a second screen works too | Drop back to the still, then start again with the password box clear | |
+| 2 | Run `python3 tests/shake_screen.py` and lock when it says so. It changes the size of your screen while it's locked, then puts it back. Or pull out a real monitor | Drop back to the still each time, then start again with the clock and the password box clear. `Tilde --desktops` lists what happened | |
 | 3 | Lock, close the lid, wait a minute, open it | Come back moving, or stay a still. Never cover the box | |
 | 4 | Let the screen saver start, then lock | Not draw over the screen saver | |
 | 5 | Switch to another account without signing out | Show nothing of yours on theirs | |

@@ -107,35 +107,45 @@ final class Lock {
         panes = NSScreen.screens.map { Pane(on: $0, film) }
         var said: [Int32] = []
         for pane in panes { pane.orderFrontRegardless(); said.append(sky.lift(pane)) }
-        note("\(panes.count) up, macOS said \(said)")
+        note("cut for \(panes.map { "\(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " and ")), macOS said \(said)")
         watch = Task { [weak self] in
             for _ in 0..<80 { if self?.panes.allSatisfy({ $0.ready }) != false { break }; try? await Task.sleep(nanoseconds: 25_000_000) }
             try? await Task.sleep(nanoseconds: 500_000_000)                  // let macOS finish putting its own still up
             if Task.isCancelled { return }
             guard let self else { return }
-            guard Lock.locked, self.fits else { self.note(Lock.locked ? "a screen changed" : "it wasn't locked after all"); self.drop(); return }
+            guard Lock.locked, self.fits else { self.drop(Lock.locked ? "a screen changed before it showed. down" : "it wasn't locked after all. down"); return }
             self.note("moving, ready: \(self.panes.map { $0.ready })")
             self.panes.forEach { $0.move(self.awake); $0.appear() }
             /* macOS says when you've unlocked, and when a screen comes or goes. If that word ever goes missing, this notices by itself */
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 if Task.isCancelled { return }
-                guard Lock.locked, self.fits else { self.drop(); return }
+                guard Lock.locked, self.fits else { self.drop(Lock.locked ? "noticed a screen had changed. down" : "noticed it was unlocked. down"); return }
             }
         }
     }
     /// The see-through parts are cut for one size of screen, in one place. On any other they'd be in the wrong spot, and the wallpaper could lie over the password.
     var fits: Bool { panes.map { $0.frame } == NSScreen.screens.map { $0.frame } }
     func move(_ on: Bool) { awake = on; panes.forEach { $0.move(on) } }
-    /// What happened the last time, for `Tilde --desktops`. You can't watch the menu while the screen is locked.
-    private func note(_ what: String) { UserDefaults.standard.set(((UserDefaults.standard.string(forKey: "lock note") ?? "").components(separatedBy: "; ").suffix(3) + [what]).joined(separator: "; "), forKey: "lock note") }
-    func drop() {
+    /// What happened the last few times, for `Tilde --desktops`. You can't watch the menu while the screen is locked. Times only, no dates, and it stays in tilde's own settings.
+    static var notes: [String] { UserDefaults.standard.stringArray(forKey: "lock notes") ?? [] }
+    private func note(_ what: String) {
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.dateFormat = "HH:mm:ss"
+        UserDefaults.standard.set(Array((Lock.notes + ["\(clock.string(from: Date()))  \(what)"]).suffix(16)), forKey: "lock notes")
+        UserDefaults.standard.removeObject(forKey: "lock note")              // 1.5 kept them in one line
+    }
+    /// Down it comes. `why` is for the notes.
+    func drop(_ why: String? = nil) {
+        let wasUp = !panes.isEmpty
         watch?.cancel()
         watch = nil
         panes.forEach { $0.takeDown() }
         panes = []
         if let busy { ProcessInfo.processInfo.endActivity(busy) }
         busy = nil
+        if let why, wasUp { note(why) }                                      // last, so writing it down never keeps the wallpaper up
     }
 
     // MARK: the veil

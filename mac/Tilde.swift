@@ -496,7 +496,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     }
     @objc private func arrived() { Task { @MainActor in await self.still.arrived() } }
     @objc private func screensChanged() {
-        if Lock.locked, !lock.fits { lock.drop(); locked() }                 // first of all: nothing cut for the old screen may lie over the password on the new one
+        if Lock.locked, !lock.fits { lock.drop("a screen changed. down"); locked() }   // first of all: nothing cut for the old screen may lie over the password on the new one
         arrived()
         guard let film, walls.map({ $0.frame }) != NSScreen.screens.map({ $0.frame }) else { return }
         fit()
@@ -525,8 +525,9 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
             if !Task.isCancelled { self.memory.removeObject(forKey: "locking") }
         }
     }
-    @objc private func unlocked() { lock.drop(); caution?.cancel(); memory.removeObject(forKey: "locking") }
-    @objc private func steppedOut() { unlocked() }
+    @objc private func unlocked() { over("unlocked. down") }
+    private func over(_ why: String) { lock.drop(why); caution?.cancel(); memory.removeObject(forKey: "locking") }
+    @objc private func steppedOut() { over("someone else's turn. down") }
     @objc private func steppedIn() { if Lock.locked { locked() } }
     func onLock(_ on: Bool) {
         locks = on && lock.prepare()
@@ -673,7 +674,7 @@ struct Main {
         Look.loadFonts()
         if CommandLine.arguments.contains("--check") { exit(Store.check() ? 0 : 1) }
         let app = NSApplication.shared
-        if CommandLine.arguments.contains("--desktops") { Still().report(); print("the lock screen: \(!Lock.offered ? "not on this macOS" : Lock().prepare() ? "can move" : "the calls have gone")   last time: \(UserDefaults.standard.string(forKey: "lock note") ?? "never")"); exit(0) }
+        if CommandLine.arguments.contains("--desktops") { Still().report(); print("the lock screen: \(!Lock.offered ? "not on this macOS" : Lock().prepare() ? "can move" : "the calls have gone")"); Lock.notes.forEach { print("  \($0)") }; exit(0) }
         if CommandLine.arguments.contains("--draw") { tilde.draw(); exit(0) }
         app.setActivationPolicy(.accessory)
         app.delegate = tilde
