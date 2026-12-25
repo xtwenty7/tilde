@@ -93,7 +93,7 @@ final class Lock {
     /// Only where the clock is at the top and the password at the bottom, which the veil below counts on, and before Apple stopped it.
     nonisolated static let offered = (14...26).contains(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
     private lazy var sky: Sky? = Lock.offered ? Sky() : nil
-    private var panes: [Pane] = [], watch: Task<Void, Never>?, busy: NSObjectProtocol?
+    private var panes: [Pane] = [], watch: Task<Void, Never>?, busy: NSObjectProtocol?, awake = true
 
     /// Is it locked right now? macOS keeps the answer in a public list of facts about the session.
     static var locked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
@@ -112,17 +112,21 @@ final class Lock {
             for _ in 0..<80 { if self?.panes.allSatisfy({ $0.ready }) != false { break }; try? await Task.sleep(nanoseconds: 25_000_000) }
             try? await Task.sleep(nanoseconds: 500_000_000)                  // let macOS finish putting its own still up
             if Task.isCancelled { return }
-            guard Lock.locked else { self?.note("it wasn't locked after all"); self?.drop(); return }
-            self?.note("moving, ready: \(self?.panes.map { $0.ready } ?? [])")
-            self?.panes.forEach { $0.move(true); $0.appear() }
-            /* macOS says when you've unlocked. If that word ever goes missing, this notices by itself */
+            guard let self else { return }
+            guard Lock.locked, self.fits else { self.note(Lock.locked ? "a screen changed" : "it wasn't locked after all"); self.drop(); return }
+            self.note("moving, ready: \(self.panes.map { $0.ready })")
+            self.panes.forEach { $0.move(self.awake); $0.appear() }
+            /* macOS says when you've unlocked, and when a screen comes or goes. If that word ever goes missing, this notices by itself */
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
-                if !Task.isCancelled, !Lock.locked { self?.drop(); return }
+                if Task.isCancelled { return }
+                guard Lock.locked, self.fits else { self.drop(); return }
             }
         }
     }
-    func move(_ on: Bool) { panes.forEach { $0.move(on) } }
+    /// The see-through parts are cut for one size of screen, in one place. On any other they'd be in the wrong spot, and the wallpaper could lie over the password.
+    var fits: Bool { panes.map { $0.frame } == NSScreen.screens.map { $0.frame } }
+    func move(_ on: Bool) { awake = on; panes.forEach { $0.move(on) } }
     /// What happened the last time, for `Tilde --desktops`. You can't watch the menu while the screen is locked.
     private func note(_ what: String) { UserDefaults.standard.set(((UserDefaults.standard.string(forKey: "lock note") ?? "").components(separatedBy: "; ").suffix(3) + [what]).joined(separator: "; "), forKey: "lock note") }
     func drop() {

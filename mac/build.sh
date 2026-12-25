@@ -5,7 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
 exec > >(tee build/log.txt) 2>&1
-trap 'echo; echo "RESULT: stopped at line $LINENO"; sleep 0.3' ERR
+stopped() {      # on GitHub, say why where anyone can read it. The full log there is only for people who are signed in
+  echo; echo "RESULT: stopped at line $1"; sleep 0.3
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error title=build.sh stopped at line $1::$(tail -6 build/log.txt | tr '\n' ' ' | cut -c1-400)"; sleep 0.3; fi
+}
+trap 'stopped $LINENO' ERR
 
 xcrun --find swiftc >/dev/null 2>&1 || { echo "Apple's command line tools are missing. Run this, then try again:   xcode-select --install"; echo "RESULT: no compiler"; exit 1; }
 echo "macOS $(sw_vers -productVersion), $(uname -m)"; xcrun swiftc --version 2>&1 | head -1
@@ -34,7 +38,12 @@ echo "Testing the app itself"
 "$BIN" --draw 2>/dev/null | while read -r WORD NAME DATA; do if [ "$WORD" = PICTURE ]; then echo "$DATA" | base64 -D > "build/look/$NAME.png"; echo "drew  the menu: $NAME"; fi; done || echo "The menu's pictures didn't come out. The app itself is fine."
 
 cp -R "$APP" build/disk/; ln -s /Applications build/disk/Applications
-hdiutil create -quiet -volname tilde -srcfolder build/disk -ov -format UDZO build/tilde.dmg
+# GitHub's Macs sometimes say "resource busy" here. It passes if you give it a moment
+for TRY in 1 2 3 4 5; do
+  if hdiutil create -volname tilde -srcfolder build/disk -ov -format UDZO build/tilde.dmg >/dev/null; then break; fi
+  if [ "$TRY" = 5 ]; then echo "macOS wouldn't make the disk image, five times over"; false; fi
+  echo "The disk image didn't work. Trying again"; sleep $((TRY * 4))
+done
 rm -rf build/disk
 echo "tilde.dmg  $(du -h build/tilde.dmg | cut -f1 | tr -d ' ')  sha256 $(shasum -a 256 build/tilde.dmg | cut -d' ' -f1)"
 

@@ -351,7 +351,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     private let memory = UserDefaults.standard, still = Still(), lock = Lock()
     private var walls: [Wall] = []
     private var film: URL?
-    private var job: Task<Void, Never>?
+    private var job: Task<Void, Never>?, caution: Task<Void, Never>?
     private var asleep = false, fell = false
     private var outside: Any?
     private var closed = Date.distantPast
@@ -388,6 +388,9 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] { system.addObserver(self, selector: #selector(dozed), name: name, object: nil) }
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] { system.addObserver(self, selector: #selector(woke), name: name, object: nil) }
 
+        /* someone else is signing in, or you're back from that. Nothing of yours stays up while it's their turn */
+        system.addObserver(self, selector: #selector(steppedOut), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        system.addObserver(self, selector: #selector(steppedIn), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         /* macOS tells everyone when the screen is locked. Straight away, please: otherwise it waits until tilde is the app in front, which is never */
         for (name, what) in [("com.apple.screenIsLocked", #selector(locked)), ("com.apple.screenIsUnlocked", #selector(unlocked))] {
             DistributedNotificationCenter.default().addObserver(self, selector: what, name: Notification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
@@ -493,6 +496,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     }
     @objc private func arrived() { Task { @MainActor in await self.still.arrived() } }
     @objc private func screensChanged() {
+        if Lock.locked, !lock.fits { lock.drop(); locked() }                 // first of all: nothing cut for the old screen may lie over the password on the new one
         arrived()
         guard let film, walls.map({ $0.frame }) != NSScreen.screens.map({ $0.frame }) else { return }
         fit()
@@ -515,12 +519,15 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         guard locks, let film, !held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         memory.set(true, forKey: "locking")                                  // if this brings tilde down, it should know next time
         lock.show(film)
-        Task { @MainActor in
+        caution?.cancel()                                                    // the last one mustn't clear the note this one has just made
+        caution = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
-            self.memory.removeObject(forKey: "locking")
+            if !Task.isCancelled { self.memory.removeObject(forKey: "locking") }
         }
     }
-    @objc private func unlocked() { lock.drop(); memory.removeObject(forKey: "locking") }
+    @objc private func unlocked() { lock.drop(); caution?.cancel(); memory.removeObject(forKey: "locking") }
+    @objc private func steppedOut() { unlocked() }
+    @objc private func steppedIn() { if Lock.locked { locked() } }
     func onLock(_ on: Bool) {
         locks = on && lock.prepare()
         memory.set(locks, forKey: "locks")
