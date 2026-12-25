@@ -21,6 +21,7 @@ const wait = (p, f, a) => p.waitForFunction(f, a, { timeout: 90000 });
 async function page(dev, opts = {}) {
   const c = await b.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, ...opts }), p = await c.newPage(); p.bad = []; p.sent = [];
   p.on("console", m => /Content Security Policy|TrustedHTML|Trusted Type/i.test(m.text()) && p.bad.push(m.text())); p.on("pageerror", e => p.bad.push("error: " + e.message)); p.on("request", r => p.sent.push(r)); p.on("dialog", d => { p.bad.push("dialog: " + d.message()); d.dismiss(); });
+  await p.addInitScript(() => { window.__clip = () => ["grand", "sharp", "film"].map(i => document.getElementById(i)).find(v => v.src && (v.id === "film" || v.classList.contains("on"))); });   // whichever clip is showing
   await p.addInitScript(([a, d, n]) => { Object.defineProperty(navigator, "platform", { get: () => a }); Object.defineProperty(navigator, "userAgentData", { get: () => d ? { platform: d } : undefined }); Object.defineProperty(navigator, "maxTouchPoints", { get: () => n }); addEventListener("securitypolicyviolation", e => console.error("Content Security Policy", e.violatedDirective, e.blockedURI, e.sample)); }, DEV[dev]);
   return p;
 }
@@ -34,29 +35,40 @@ const size = async (p, name) => { if (!await p.evaluate(() => extra.open)) await
 
 await it("every scene opens and plays, and nothing breaks the policy", async () => {
   const p = await page("mac"); await p.goto(U); await p.waitForTimeout(500);
-  for (const b of await p.locator(".pick").all()) { await b.evaluate(e => e.click()); await wait(p, f => still.innerHTML.includes(f) && film.currentTime > 0, await b.getAttribute("data-f")); assert.equal((await p.request.head(U + `/previews/peek-${await b.getAttribute("data-f")}.webp`)).status(), 200); }
+  for (const b of await p.locator(".pick").all()) { await b.evaluate(e => e.click()); await wait(p, f => still.innerHTML.includes(f) && __clip()?.currentTime > 0, await b.getAttribute("data-f")); assert.equal((await p.request.head(U + `/previews/peek-${await b.getAttribute("data-f")}.webp`)).status(), 200); }
   assert.equal(await p.locator(".pick").count(), 8); assert.ok(p.sent.every(r => r.url().startsWith(U) || r.url().startsWith("blob:"))); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
 await it("on a slow connection, no wallpaper is ever shown under another one's name", async () => {
   const p = await page("mac"), held = [], asked = []; let shut = true;
   await p.route(/previews\/(?!tiny-|peek-).*\.(webp|mp4)$/, r => { const f = r.request().url().split("/").pop(); asked.push(f); if (shut && !f.includes("last-light")) held.push(r); else r.continue(); }); const stopped = []; p.on("requestfailed", r => stopped.push(r.url().split("/").pop()));
-  await p.goto(U + "/#last-light"); await wait(p, () => film.currentTime > 0 && sharp.classList.contains("on"));                                       // the black hole is up and running
+  await p.goto(U + "/#last-light"); await wait(p, () => sharp.currentTime > 0 && sharp.classList.contains("on"));                                       // the black hole is up and running
   for (const f of ["deep-pulse", "slow-ride", "no-stops"]) {
     await p.evaluate(f => { document.querySelector(`.pick[data-f=${f}]`).click(); }, f); await wait(p, f => still.innerHTML.includes("tiny-" + f) && still.querySelector("img").naturalWidth > 0, f);
-    assert.deepEqual(await p.evaluate(() => [film.src, sharp.src, sharp.classList.contains("on"), film.poster, still.querySelectorAll("img").length, /last-light/.test(plate.innerHTML)]), ["", "", false, "", 2, false], f); await p.waitForTimeout(200); assert.ok(asked.includes(`light-${f}.mp4`), "the light clip comes first"); assert.ok(!asked.includes(`${f}.mp4`), "and the full one waits for it");
+    assert.deepEqual(await p.evaluate(() => [film.src, sharp.src, sharp.classList.contains("on"), film.poster, still.querySelectorAll("img").length, /last-light/.test(plate.innerHTML)]), ["", "", false, "", 2, false], f); await p.waitForTimeout(200); assert.ok(asked.includes(`${f}.mp4`)); assert.ok(!asked.includes(`light-${f}.mp4`), "a computer never gets the small clip");
   }
-  await p.waitForTimeout(200); assert.ok(stopped.includes("light-deep-pulse.mp4") && stopped.includes("light-slow-ride.mp4"), "looking away stops a download"); assert.ok(!stopped.includes("light-no-stops.mp4"));
-  shut = false; for (const r of held) await r.continue().catch(() => {}); await wait(p, () => film.currentTime > 0); await wait(p, () => sharp.classList.contains("on") && film.paused && !sharp.paused && still.querySelector(".here"));
+  await p.waitForTimeout(200); assert.ok(stopped.includes("deep-pulse.mp4") && stopped.includes("slow-ride.mp4"), "looking away stops a download"); assert.ok(!stopped.includes("no-stops.mp4"));
+  shut = false; for (const r of held) await r.continue().catch(() => {}); await wait(p, () => sharp.classList.contains("on") && film.paused && !sharp.paused && still.querySelector(".here"));
   await p.locator("#screen").scrollIntoViewIfNeeded(); await p.locator("#eight [data-s=rich-soil]").hover(); assert.match(await p.evaluate(() => peek.src), /peek-rich-soil/); assert.equal(await p.locator("#peek").count(), 1); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
-await it("the sharpest clip is for a wallpaper you've picked, joins in where the last one was, and a glance never fetches it", async () => {
+await it("a sharp screen gets sharp pictures, and they never get worse", async () => {
+  const plain = await readFile(root + "public/previews/slow-ride.mp4"), visit = async (o, slow) => {
+    const p = await page("mac", o); await p.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => "probably"; }); await p.route("**/previews/big-*.mp4", r => r.fulfill({ status: 200, contentType: "video/mp4", body: plain }));
+    if (slow) { const c = await p.context().newCDPSession(p); await c.send("Network.enable"); await c.send("Network.emulateNetworkConditions", { offline: false, latency: 20, downloadThroughput: 5e5, uploadThroughput: 5e5 }); }
+    await p.goto(U + "/#slow-ride"); await wait(p, () => still.querySelector(".here")); if (!slow) await wait(p, () => __clip()?.currentTime > 0); else await p.waitForTimeout(700); if (o.viewport?.width === 390) await wait(p, () => sharp.classList.contains("on"));
+    const asked = [...new Set(p.sent.map(r => r.url().split("/").pop()).filter(n => /slow-ride\.(mp4|webp)$/.test(n) && !/^(tiny|peek)/.test(n)))]; assert.deepEqual(p.bad, []); await p.context().close(); return asked.join(" ");
+  };
+  assert.equal(await visit({ deviceScaleFactor: 2 }), "big-slow-ride.webp big-slow-ride.mp4", "a retina screen: the sharp still, then the sharp clip, and nothing smaller"); assert.equal(await visit({ deviceScaleFactor: 2 }, true), "big-slow-ride.webp slow-ride.mp4", "a slow line gets a lighter clip");
+  assert.equal(await visit({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 }), "light-slow-ride.mp4 slow-ride.webp slow-ride.mp4", "a phone starts light");
+});
+
+await it("on an ordinary screen the sharpest clip is for a wallpaper you've picked, and joins in where the last one was", async () => {
   const p = await page("mac"), asked = []; await p.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => "probably"; });   // this Chrome may not have the codec, so hand it one it can play
   const plain = await readFile(root + "public/previews/slow-ride.mp4"); await p.route("**/previews/big-*.mp4", r => { asked.push(r.request().url().split("/").pop()); return r.fulfill({ status: 200, contentType: "video/mp4", body: plain }); });
   await p.goto(U); await p.waitForTimeout(400); await p.evaluate(() => document.querySelector("li:has([data-f=slow-ride])").dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))); await wait(p, () => sharp.classList.contains("on") && sharp.currentTime > .5); await p.waitForTimeout(500); assert.deepEqual(asked, [], "looking isn't picking"); const t = await p.evaluate(() => sharp.currentTime);
   await p.evaluate(() => document.querySelector(".pick[data-f=slow-ride]").click()); await wait(p, () => grand.classList.contains("on") && !grand.paused); assert.deepEqual(asked, ["big-slow-ride.mp4"]); assert.ok(await p.evaluate(() => sharp.paused && film.paused && Math.abs(grand.currentTime - sharp.currentTime) < 1.5)); assert.ok(await p.evaluate(() => grand.currentTime) >= t);
-  await p.evaluate(() => document.querySelector(".pick[data-f=slow-ride]+.more .two").click()); assert.ok(await p.locator("#alone").isVisible()); await p.keyboard.press("Escape"); await p.evaluate(() => document.querySelector(".pick[data-f=deep-pulse]").click()); await wait(p, () => film.currentTime > 0); assert.equal(await p.evaluate(() => grand.src + grand.classList.contains("on")), "false"); assert.deepEqual(asked, ["big-slow-ride.mp4"]);
+  await p.evaluate(() => document.querySelector(".pick[data-f=slow-ride]+.more .two").click()); assert.ok(await p.locator("#alone").isVisible()); await p.keyboard.press("Escape"); await p.evaluate(() => document.querySelector(".pick[data-f=deep-pulse]").click()); await p.waitForTimeout(50); await wait(p, () => grand.classList.contains("on")); assert.deepEqual(asked, ["big-slow-ride.mp4", "big-deep-pulse.mp4"]);
   assert.deepEqual(p.bad, []); await p.context().close();
 });
 
@@ -175,14 +187,14 @@ await it("the ring slows for the pointer, shows what you point at, and works fro
   const near = () => p.evaluate(() => [...document.querySelectorAll(".pick")].sort((a, b) => b.style.zIndex - a.style.zIndex).map(l => l.dataset.f)), chase = async f => { for (let i = 0; i < 40 && await open() !== f; i++) { const r = await box(f); await p.mouse.move(r.x, r.y); await p.waitForTimeout(120); } assert.equal(await open(), f, "pointing should open it"); };
   assert.deepEqual(await p.locator(".bar button:visible, .bar a:visible").evaluateAll(l => l.map(e => e.innerText)), ["tilde", "hold still"], "one button at the top");
   let [f, g] = await near(), a = await spot(f); await p.waitForTimeout(900); assert.notEqual(await spot(f), a, "the ring should be turning");
-  await chase(f); await p.waitForTimeout(700); a = await spot(f); await p.waitForTimeout(500); assert.equal(await spot(f), a, "it should have stopped"); const card = p.locator(`[data-f=${f}]+.more`); assert.ok(await card.locator(".two").isVisible()); assert.ok((await p.evaluate(() => still.innerHTML)).includes(f)); await wait(p, () => film.currentTime > 0 && !film.paused);
+  await chase(f); await p.waitForTimeout(700); a = await spot(f); await p.waitForTimeout(500); assert.equal(await spot(f), a, "it should have stopped"); const card = p.locator(`[data-f=${f}]+.more`); assert.ok(await card.locator(".two").isVisible()); assert.ok((await p.evaluate(() => still.innerHTML)).includes(f)); await wait(p, () => __clip()?.currentTime > 0 && !__clip().paused);
   assert.deepEqual(await p.evaluate(() => [lens.clientWidth, lens.clientHeight]), [1280, 800], "its wallpaper fills the window"); await wait(p, () => getComputedStyle(document.querySelector(".copy")).visibility === "hidden"); assert.equal(await card.evaluate(e => getComputedStyle(e).backgroundColor), "rgba(0, 0, 0, 0)", "no solid card");
-  const get = await card.locator(".two").boundingBox(); await p.mouse.move(get.x + 20, get.y + 20, { steps: 8 }); await p.waitForTimeout(500); assert.equal(await open(), f, "the pointer can travel to the button"); await away(); await wait(p, () => !document.querySelector("[aria-expanded=true]")); await wait(p, () => film.paused && getComputedStyle(lens).opacity === "0"); assert.equal(await p.evaluate(() => location.hash), "");
+  const get = await card.locator(".two").boundingBox(); await p.mouse.move(get.x + 20, get.y + 20, { steps: 8 }); await p.waitForTimeout(500); assert.equal(await open(), f, "the pointer can travel to the button"); await away(); await wait(p, () => !document.querySelector("[aria-expanded=true]")); await wait(p, () => film.paused && sharp.paused && grand.paused && getComputedStyle(lens).opacity === "0"); assert.equal(await p.evaluate(() => location.hash), "");
   [f, g] = await near(); await chase(f); await p.waitForTimeout(500); a = await box(f); await p.mouse.click(a.x, a.y); await away(); await p.waitForTimeout(600); assert.equal(await open(), f, "a click keeps it open"); assert.equal(await p.evaluate(() => location.hash), "#" + f);
   await p.click("[aria-expanded=true]+.more .two"); assert.ok(await p.locator("#alone").isVisible()); assert.deepEqual(await p.evaluate(() => [lens.clientWidth, lens.clientHeight]), [1280, 800]); assert.ok(!await p.locator("#orbit").isVisible()); await p.keyboard.press("Escape"); assert.ok(!await p.locator("#alone").isVisible()); assert.equal(await open(), f); await p.keyboard.press("Escape"); assert.equal(await open(), "");
   /* tabbing to a tile at the back brings it round to the front */
   const back = (await near()).at(-1); await p.locator(`[data-f=${back}]`).focus(); await wait(p, f => [...document.querySelectorAll(".pick")].sort((a, b) => b.style.zIndex - a.style.zIndex).slice(0, 2).some(l => l.dataset.f === f), back); await p.waitForTimeout(600); await p.keyboard.press("Enter"); assert.equal(await open(), back); await p.mouse.click(640, 90); await wait(p, () => !document.querySelector("[aria-expanded=true]"));
-  await p.click("#motion"); assert.equal(await p.locator("#motion").innerText(), "carry on"); await p.waitForTimeout(300); [f] = await near(); a = await spot(f); await p.waitForTimeout(500); assert.equal(await spot(f), a); await chase(f); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => film.paused && still.querySelector("img").naturalWidth > 0), "held still, the picture is there and doesn't move");
+  await p.click("#motion"); assert.equal(await p.locator("#motion").innerText(), "carry on"); await p.waitForTimeout(300); [f] = await near(); a = await spot(f); await p.waitForTimeout(500); assert.equal(await spot(f), a); await chase(f); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => film.paused && sharp.paused && grand.paused && still.querySelector("img").naturalWidth > 0), "held still, the picture is there and doesn't move");
   await p.click("#motion"); await away(); await p.waitForTimeout(1500); [f] = await near(); a = await spot(f); await p.waitForTimeout(700); assert.notEqual(await spot(f), a, "and it carries on"); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
@@ -210,7 +222,7 @@ await it("a glance doesn't download a clip", async () => {
 await it("without 3D the page falls back to a wallpaper and a row of flat slabs, and still works", async () => {
   for (const how of ["no webgl", "no model"]) {
     const p = await page("mac"); if (how === "no webgl") await p.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return k === "webgl2" ? null : g.call(this, k, ...a); }; }); else await p.route("**/models/hand.bin", r => r.abort());
-    await p.goto(U); await wait(p, () => !stage.classList.contains("ringed") && film.currentTime > 0); assert.match(await p.evaluate(() => still.innerHTML), /last-light/); assert.equal(await p.locator(".pick svg:visible").count(), 8); const r = await p.locator("[data-f=deep-pulse]").boundingBox(); await p.mouse.move(r.x + 30, r.y + 30); await wait(p, () => document.querySelector("[data-f=deep-pulse]").getAttribute("aria-expanded") === "true"); assert.ok(await p.locator("[data-f=deep-pulse]+.more .two").isVisible()); assert.deepEqual(p.bad, [], how); await p.context().close();
+    await p.goto(U); await wait(p, () => !stage.classList.contains("ringed") && __clip()?.currentTime > 0); assert.match(await p.evaluate(() => still.innerHTML), /last-light/); assert.equal(await p.locator(".pick svg:visible").count(), 8); const r = await p.locator("[data-f=deep-pulse]").boundingBox(); await p.mouse.move(r.x + 30, r.y + 30); await wait(p, () => document.querySelector("[data-f=deep-pulse]").getAttribute("aria-expanded") === "true"); assert.ok(await p.locator("[data-f=deep-pulse]+.more .two").isVisible()); assert.deepEqual(p.bad, [], how); await p.context().close();
   }
 });
 

@@ -17,14 +17,18 @@ fill(list, SCENES.map(s => el("li", {}, el("button", { className: "pick", type: 
 /* ---- the wallpaper behind it all ---- */
 let paused = matchMedia("(prefers-reduced-motion:reduce)").matches, now, seen = true, take = 0, leaving = false; const rest = ms => new Promise(r => setTimeout(r, ms));
 const moving = () => !paused && seen && awake();
-/* three clips can lie on the plate, each over the last: the light one, the full one, and for "see it big" one sharp enough for the whole screen. Only the top one runs */
+/* three clips can lie on the plate, each over the last: a light one for phones, the full one, and one sharp enough for a whole Mac screen. Only the top one runs */
 const layers = [film, sharp, grand], top = () => layers.findLast(v => v.classList.contains("on")) ?? film;
 const play = () => { const go = moving() && now !== "make" && !(ringed && now === HOME.slug), lead = top(); for (const v of layers) go && v === lead && v.src ? v.play().catch(() => {}) : v.pause(); };
 
 /* Every wallpaper has pictures of its own: a tiny one that is here almost at once, and the full one over it when it has come.
    They are never shared, so on a slow connection one wallpaper can't be left standing in for another */
 const pictures = Object.fromEntries(SCENES.map(s => [s.slug, el("div", {}, el("img", { src: `previews/tiny-${s.slug}.webp`, alt: "" }))]));
-const picture = f => { const box = pictures[f]; return box.ready ??= new Promise(done => { const i = el("img", { alt: "" }); i.onload = () => { i.classList.add("here"); done(); }; i.onerror = () => { i.remove(); delete box.ready; done(); }; i.src = `previews/${f}.webp`; box.append(i); }); };
+/* small letters turn to mush when they're stretched, so how sharp a picture has to be depends on the screen it's for. A slow connection, or one that's asked us to go easy, gets the smaller clip */
+const phone = () => innerWidth <= 640, wide = !phone() && innerWidth * (devicePixelRatio || 1) > 1700 && !navigator.connection?.saveData, hevc = !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"'); let quick = true;
+const best = f => wide && hevc && quick ? "big-" + f : f;
+const timed = url => { const t = performance.getEntriesByName(url)[0]; if (t?.transferSize > 1e5) quick = t.encodedBodySize / Math.max(1, t.responseEnd - t.responseStart) > 1000; };         // bytes in a millisecond
+const picture = f => { const box = pictures[f]; return box.ready ??= new Promise(done => { const i = el("img", { alt: "" }); i.onload = () => { timed(i.src); i.classList.add("here"); done(); }; i.onerror = () => { i.remove(); delete box.ready; done(); }; i.src = `previews/${wide ? "big-" : ""}${f}.webp`; box.append(i); }); };
 
 /* Safari won't play a video from a host that can't send part of a file, so each clip is fetched whole, then played.
    Look away before it's here and the download stops, so the next one gets the whole connection. The desktop further down keeps the ones it asked for */
@@ -40,14 +44,17 @@ const join = async (v, f, over) => {
   if (under.src && under !== v) { await next("loadedmetadata"); if (over()) return; const there = next("seeked"); under.pause(); v.currentTime = under.currentTime; await there; if (over()) return; }
   v.classList.add("on"); play();
 };
-const big = () => (held || stage.classList.contains("alone")) && innerWidth > 640 && !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"');
-/* the light clip first, so it moves as soon as it can. Then the full one. The big one is only for a wallpaper you've picked, not one you're passing over */
+const big = () => (held || stage.classList.contains("alone")) && !phone() && hevc;
+/* on a computer the still holds, perfectly sharp, until a clip as sharp as the screen is here. You never see it get worse. A phone starts with the light clip, so it moves as soon as it can */
 const roll = async f => {
   const mine = ++take, over = () => mine !== take;
-  if (!clips[f]?.here) {
-    if (!clips["light-" + f]?.here && !held && now !== HOME.slug) { await rest(420); while (leaving && !over()) await rest(60); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
-    const u = await clip("light-" + f); if (over()) return; film.src = u; play(); if (!stage.classList.contains("alone")) { await rest(900); if (over()) return; }
+  if (wide) { let here = false; await Promise.race([picture(f).then(() => { here = true; }), rest(1500)]); if (over()) return; if (!here) quick = false; }       // the still first: it's what you're looking at, and it shows how fast the line is
+  const name = best(f), first = phone() ? "light-" + f : name;
+  if (!clips[name]?.here) {
+    if (!clips[first]?.here && !held && now !== HOME.slug) { await rest(420); while (leaving && !over()) await rest(60); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
+    if (phone()) { const u = await clip(first); if (over()) return; film.src = u; play(); if (!stage.classList.contains("alone")) { await rest(900); if (over()) return; } }
   }
+  if (name !== f) { if (!grand.src) await join(grand, name, over); return; }
   if (!sharp.src) await join(sharp, f, over); if (!over()) grow(f);
 };
 const grow = f => { const mine = take; if (big() && !grand.src && top().src) join(grand, "big-" + f, () => mine !== take); };
@@ -121,7 +128,7 @@ new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observ
 new ResizeObserver(() => { if (now) { frame(); hero.fit(); } }).observe(lens.parentNode);
 hero.start();
 
-setup({ clip: f => clip(f, true), calm: () => paused || !awake() });
+setup({ clip: f => clip(best(f), true), still: f => `previews/${wide ? "big-" : ""}${f}.webp`, calm: () => paused || !awake() });
 const go = () => { const h = location.hash.slice(1); if (!h || h === "make" || find(h)) { held = !!find(h); show(h); if (held) desk.scene(find(h)); } };
 const at = location.hash.slice(1); at === "make" || find(at) ? go() : show(""); settle(); addEventListener("hashchange", go);
 

@@ -2,7 +2,7 @@
 
 Site: https://tilde-wallpapers.tilde-live.workers.dev/
 Worker version: `5d0ed82b-4c8a-49f9-bb83-a8016121e08e`
-Run by Claude, from a browser on the owner's Mac, between 17:38 and 18:03 UTC. Log lines read through the Cloudflare API.
+Run by zero neigh, the AI that built the site, from a browser on the owner's Mac, between 17:38 and 18:03 UTC. Log lines read through the Cloudflare API.
 
 A browser can't fake or remove its own origin, so the three "from another website" checks aren't here. `tests/abuse_checks.py` covers them.
 

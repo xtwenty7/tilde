@@ -24,9 +24,9 @@ const hang = async (slug, blink = true) => {
 export const desk = {
   scene(s) { if (s.slug !== up) hang(s.slug, false); },
   async load() {
-    if (!near || !up || loaded === up) return; const slug = loaded = up, picture = async size => { const i = new Image(); i.src = `previews/${size}${slug}.webp`; await i.decode().catch(() => {}); return i.src; };
-    if (shown !== slug) { const tiny = await picture("tiny-"); if (loaded !== slug) return; shown = slug; video.removeAttribute("src"); video.poster = tiny; video.load(); }
-    picture("").then(u => { if (shown === slug && up === slug) video.poster = u; }); if (ctx.calm()) { loaded = null; return; }
+    if (!near || !up || loaded === up) return; const slug = loaded = up, picture = async src => { const i = new Image(); i.src = src; await i.decode().catch(() => {}); return i.src; };
+    if (shown !== slug) { const tiny = await picture(`previews/tiny-${slug}.webp`); if (loaded !== slug) return; shown = slug; video.removeAttribute("src"); video.poster = tiny; video.load(); }
+    picture(ctx.still(slug)).then(u => { if (shown === slug && up === slug) video.poster = u; }); if (ctx.calm()) { loaded = null; return; }
     ctx.clip(slug).then(u => { if (loaded === slug) { video.src = u; desk.play(); } });
   },
   play() { if (!ctx) return; if (!near || !up || held || ctx.calm()) return video.pause(); if (!video.src) return void desk.load(); video.play().catch(() => {}); },

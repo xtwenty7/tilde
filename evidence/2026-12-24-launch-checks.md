@@ -6,7 +6,7 @@ The day tilde became a Mac app. App: version 1.0, build 5. Site: Worker version 
 
 Run by the owner: `tests/abuse_checks.py` against the live site, 23:12 to 23:15 UTC. **47 passed, 0 failed.** The output is in [2026-12-24-abuse-checks-live.txt](2026-12-24-abuse-checks-live.txt). In the burst test, 8 of 40 requests got through before it started answering 429. The limit is 10 a minute, and Cloudflare's counter is approximate.
 
-Checked by Claude in a browser, just after:
+Checked by zero neigh, the AI that built the site, in a browser, just after:
 
 - The page has one download, and it leads to this repository's own release.
 - The old wallpaper, still, checksum and manifest addresses answer 404.
@@ -16,7 +16,7 @@ Checked by Claude in a browser, just after:
 
 GitHub built it from commit `ba35116`, on its own machine, in 4 minutes 30 seconds. The first two tries never started, because GitHub had no free Apple silicon Mac within 15 minutes. It builds on an Intel one now, for both kinds of Mac.
 
-Claude downloaded the released `tilde.dmg` and unpacked it:
+zero neigh downloaded the released `tilde.dmg` and unpacked it:
 
 | Checked | Result |
 | --- | --- |

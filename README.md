@@ -20,7 +20,7 @@ It's also a security exercise: a small real site, hardened on purpose, so it can
 | [tests/abuse_checks.py](tests/abuse_checks.py) | The checks that knock on the live site the way an attacker would |
 | [evidence](evidence) | Results from real runs, including a flaw that was found and fixed |
 
-The scenes, the site and the tests were built with Claude.
+One person had the eye. The typing was done by zero neigh, an AI: the scenes, the site, the app and the tests.
 
 ## Run it
 

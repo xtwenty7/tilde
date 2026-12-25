@@ -9,7 +9,7 @@ const all = async (dir = "public/") => (await Promise.all((await readdir(at(dir)
 const ours = (await all()).filter(f => f.endsWith(".js"));
 
 test("every scene has its parts, the wallpapers themselves aren't here, and nothing is too big for Cloudflare", async () => {
-  assert.equal(SCENES.length, 8); for (const s of SCENES) for (const f of [`${s.slug}.mp4`, `${s.slug}.webp`, `peek-${s.slug}.webp`, `tiny-${s.slug}.webp`, `light-${s.slug}.mp4`, `big-${s.slug}.mp4`]) await stat(at(`public/previews/${f}`));
+  assert.equal(SCENES.length, 8); for (const s of SCENES) for (const f of [`${s.slug}.mp4`, `${s.slug}.webp`, `peek-${s.slug}.webp`, `tiny-${s.slug}.webp`, `light-${s.slug}.mp4`, `big-${s.slug}.mp4`, `big-${s.slug}.webp`]) await stat(at(`public/previews/${f}`));
   for (const f of await all()) { assert.ok(!/^public\/(wallpapers|stills)\//.test(f), `${f} belongs in the app`); assert.ok((await stat(at(f))).size <= 25 * 1024 * 1024, `${f} is over 25 MiB`); }
 });
 

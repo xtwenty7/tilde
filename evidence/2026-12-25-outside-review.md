@@ -2,7 +2,7 @@
 
 **Who did it:** Gemini, Google's AI, reading the source code. The owner's friend passed the report on. So one AI checked another's work, and that's worth something, but it isn't a person trying to break in. Nobody opened the app, attacked the site or tried a crash for it. That test is still to come: see [the brief](../PENTEST_BRIEF.md).
 
-**Who answered it:** Claude, the AI that wrote the app. Fixed in version 1.4.
+**Who answered it:** zero neigh, the AI that wrote the app. Fixed in version 1.4.
 
 | Finding | Report says | Our view | What was done |
 | --- | --- | --- | --- |

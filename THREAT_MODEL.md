@@ -2,7 +2,7 @@
 
 Who might attack Tilde, how, what stops them, and what's still open.
 
-Last reviewed 25 December 2026, for version 1.5 of the Mac app. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
+Last reviewed 25 December 2026, for version 1.5.2 of the Mac app. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
 
 ## 1. What there is, and where the boundaries are
 

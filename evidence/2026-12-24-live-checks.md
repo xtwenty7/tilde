@@ -2,7 +2,7 @@
 
 Site: https://tilde-wallpapers.tilde-live.workers.dev/
 Worker version: `049ceb70-af74-4243-9a34-d13c3145de8c`, deployed 08:30 UTC
-Run by Claude, from a browser on the owner's Mac, between 09:26 and 09:35 UTC. Log lines read through the Cloudflare API.
+Run by zero neigh, the AI that built the site, from a browser on the owner's Mac, between 09:26 and 09:35 UTC. Log lines read through the Cloudflare API.
 
 These are the checks from `tests/abuse_checks.py` that a browser is able to send. A browser can't fake or remove its own origin, so the three "from another website" checks aren't here. The DELETE and form checks weren't sent either. The script covers all five.
 

@@ -86,9 +86,10 @@ vec4 bend(vec2 q) {
     float dt = clamp(r * .14, .04, .9); vel += -1.5 * h2 * pos / pow(r, 5.) * dt; vec3 was = pos; pos += vel * dt; float a = dot(was, n), b = dot(pos, n);
     if (a * b < 0.) {
       vec3 x = mix(was, pos, a / (a - b)); float R = length(x); if (R > 2.7 && R < 6.4) {
-        float row = floor((R - 2.7) * 4.2), rowR = 2.7 + (row + .5) / 4.2, turn = time * 1.5 * pow(2.9 / rowR, 1.5) + row * 2.4, cs = cos(turn), sn = sin(turn); vec2 g = vec2(dot(x, e1), dot(x, e2)); g = vec2(g.x * cs + g.y * sn, g.y * cs - g.x * sn);
-        float clump = soft(g * .85 + row * 9.7), bits_ = soft(g * 3.1 + row * 4.3), hot = pow(3.1 / R, .9) * smoothstep(2.7, 3.1, R) * (1. - smoothstep(4.0, 6.4, R)), beam = pow(1. / (1. + .40 * dot(x, e1) / R * pow(3. / R, .5)), 2.2);
-        float front = step(0., x.z); light += through * mix(1.05, 1.5, front) * (1. - exp(-mix(2.0, 6.5, front) * hot * beam * (.10 + 3.2 * clump * clump * (.35 + 1.2 * bits_)) * (.55 + .45 * step(.3, hash(vec2(row, 7.)))))); through *= 1. - .85 * smoothstep(2.7, 3.2, R) * (1. - smoothstep(4.4, 6.4, R));
+        /* a few broad bands with black between them, each with its own brightness and its own speed. Any finer and the digits would smear them into grey */
+        float place = (R - 2.7) * 3.0, row = floor(place), rowR = 2.7 + (row + .5) / 3.0, turn = time * 1.5 * pow(2.9 / rowR, 1.5) + row * 2.4, cs = cos(turn), sn = sin(turn); vec2 g = vec2(dot(x, e1), dot(x, e2)); g = vec2(g.x * cs + g.y * sn, g.y * cs - g.x * sn);
+        float front = step(0., x.z), band = mix(pow(sin(3.14159 * fract(place)), 1.6) * (.16 + .84 * fract(row * .618 + .35)), .46, front), clump = soft(g * .62 + row * 9.7), hot = smoothstep(2.7, 2.95, R) * (1. - smoothstep(3.4, 6.4, R)), beam = pow(1. / (1. + .34 * dot(x, e1) / R * pow(3. / R, .5)), 2.);
+        light += through * band * hot * beam * (.35 + 1.1 * clump) ; through *= 1. - .85 * smoothstep(2.7, 3.2, R) * (1. - smoothstep(4.4, 6.4, R));
       }
     }
   }
@@ -103,7 +104,7 @@ float sky(vec2 at, out float clear) {
     /* lines of falling starlight, wrapped round the hole like everything else */
     float col = b.z * 15., id = floor(col), z = hash(vec2(id, 4.)), wire = exp(-pow((fract(col) - .5) / .075, 2.)) * step(z, .62), drop = soft(vec2(b.w * 7. + time * (.25 + .5 * z), id * 3.1)); l += .26 * wire * smoothstep(.35, .85, drop) * smoothstep(.05, .35, out_);
   }
-  clear = b.y * step(0., out_); return (l * b.y + b.x) * sun.w;
+  clear = b.y * step(0., out_); return (l * b.y + b.x * mix(1., .10, smoothstep(.10, .9, out_))) * sun.w;
 }
 /* buildings on the horizon, too big to be buildings. Each one is a leaning slab: where it stands, how wide at the foot and at the top, and how tall, left and right.
    x is how much of it is there, y is its lit edge */
@@ -124,6 +125,7 @@ vec3 city(vec2 p) {                                              /* how solid, h
   return all;
 }
 void main() {
+  /* film, not a lamp: the brighter it gets, the harder it is to get brighter, so nothing up here ever burns out to white */
   vec2 at = uv * part; vec4 f4 = back * vec4(at * 2. - 1., 1., 1.); vec3 ray = normalize(f4.xyz / f4.w - eye); float t = 2.5, h = 0., gap = 1.; bool hit = false; vec3 p;
   if (ray.y < .30) for (int i = 0; i < 64; i++) { p = eye + ray * t; h = high(p.xz) + ground; gap = p.y - h; if (gap < .002 * t) { hit = true; break; } if (t > 64. || (ray.y > 0. && p.y > ground + 5.)) break; t += max(.03, gap * .6); }
   if (!hit && ray.y < 0.) { hit = true; t = min(64., (ground - eye.y) / ray.y); p = eye + ray * t; }
@@ -133,6 +135,7 @@ void main() {
     /* the air near the ground holds the light, and the wind drags sand through it */
     float haze_ = exp(-low * 11.) * (.34 * exp(-side * side * 1.2) + .30), blown = soft(vec2(flat2.x * 26. - time * .35, flat2.y * 90.)) * soft(vec2(flat2.x * 9. - time * .16, flat2.y * 30. + 7.)); l += clear * sun.w * (haze_ + .55 * blown * exp(-low * 26.));
     float band = soft(vec2(flat2.x * 3.2 + 3., flat2.y * 34. + 1.4 * soft(flat2 * vec2(6., 10.)))); l += clear * sun.w * .10 * up(.52, .95, band) * exp(-low * 4.);
+    l = .92 * (1. - exp(-l * l / (l + .30) * 2.0));
     vec3 far = city(flat2); if (far.x > 0.) {
       vec2 g = flat2 / vec2(.0052, .0088), id = floor(g); float floors = .5 + .5 * step(.22, fract(flat2.y / .021)), lamps = step(.965, hash(id + 3.)) * (.45 + .55 * step(.4, soft(vec2(time * .3, id.x + id.y * 7.))));
       float air = exp(-low * 9.), body = mix(l * .40, .02, far.z * (1. - .35 * air)) * floors; l = body + sun.w * (far.y * (.75 + .55 * exp(-side * side * 3.)) + .55 * lamps * up(.004, .02, flat2.y));
@@ -159,7 +162,7 @@ void main() {
   /* the monuments don't quite touch the ground, and there's light in the gap */
   for (int i = 0; i < 8; i++) { vec2 v = (x - tc[i].xz) / ts[i]; l += .42 * exp(-dot(v, v) * 1.1); }
   { vec2 c = x - vec2(-.05, 0.); float lane = abs(length(c) - track), kerb = exp(-pow((lane - .33) / (.022 + t * .0022), 2.)), run = pow(.5 + .5 * sin(atan(c.x, c.y) * 8. + time * .55), 6.); l = l * mix(1., .62, up(.34, .28, lane)) + (.16 + .10 * way) * kerb * (1. - .8 * shade) + .20 * run * exp(-pow(lane / (.03 + t * .003), 2.)); }
-  l = mix(l, .26 * way + .07, (1. - exp(-max(0., t - 10.) * .022)) * .7) * sun.w; float away = clamp(t / 64., 0., .9999) * 255.;
+  l = mix(l, .26 * way + .07, (1. - exp(-max(0., t - 10.) * .022)) * .7); l = .86 * (1. - exp(-l * l / (l + .13) * 1.15)) * sun.w; float away = clamp(t / 64., 0., .9999) * 255.;
   o = vec4(clamp(l * .5, 0., 1.), 0., floor(away) / 255., fract(away));
 }`;
 const FS_BITS = `#version 300 es
@@ -179,8 +182,7 @@ void main() {
   if (bare > .9) far = max(far, step(1. - .0034 * stars, a) * (.2 + .4 * b) * step(sun.z * 1.05, length((mid - sun.xy) * vec2(res.x / res.y, 1.))));
   float l = mix(far, mix(light, fine.r, .62 * solid), step(.5, cover)), w = clamp(floor(pow(l, .75) * 4.), 0., 3.), g = texture(glyphs, vec2((w + in_.x) * .25, (bit + 1. - in_.y) * .5)).r;
   vec2 os_ = vec2(res.x / res.y, 1.); float outside = step(sun.z, length((uv - sun.xy) * os_)); if (outside < .5 && length((mid - sun.xy) * os_) > sun.z && cover < .5) l = 0.;      /* the sun's edge is a clean one, whatever the digits do */
-  /* where it's bright enough the digits burn into one another, like film held open too long */
-  float v = mix(l * g * 1.35 + smoothstep(.80, 1.5, texture(land, uv / part).r * 2.) * bare * outside, mix(light * g * 1.35, fine.r * (metal + (1.25 - metal * .55) * g), solid), cover);
+  float v = mix(l * g * 1.35, mix(light * g * 1.35, fine.r * (metal + (1.25 - metal * .55) * g), solid), cover);
   /* the rim of the sun, drawn sharp */
   if (sun.w > 0.) { vec2 q = (uv - sun.xy) * vec2(res.x / res.y, 1.); float off = (length(q) - sun.z) * res.y, an = atan(q.y, q.x), px1 = res.y / 1000., hot = .75 + .5 * soft(vec2(an * 3. + 5., time * .08)) + 1.4 * exp(-pow((an - .86) / .12, 2.)), sharp = (exp(-pow(off / (1.3 * px1), 2.)) + .30 * exp(-max(off, 0.) / (6. * px1)) * step(0., off)) * hot * sun.w; v = max(v, sharp * .8 * bare * (1. - cover)); }
   /* two small moons, lit from the sun's side */

@@ -1,6 +1,6 @@
 # A look at the Mac app, 25 December 2026
 
-**Who did it:** Claude, the AI that wrote the app, reading its own code as an attacker would. That makes it a self-review and not an independent test. The independent one is still to come: see [the brief](../PENTEST_BRIEF.md).
+**Who did it:** zero neigh, the AI that wrote the app, reading its own code as an attacker would. That makes it a self-review and not an independent test. The independent one is still to come: see [the brief](../PENTEST_BRIEF.md).
 
 **What was looked at:** version 1.2, commit `130fc95`: the three Swift files, the two permissions, the release steps, and the `tilde.dmg` people download.
 
