@@ -78,6 +78,9 @@ private final class Pane: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     var ready: Bool { picture.isReadyForDisplay }
+    /// The same two questions as on the wall: how far into the film it is, and whether the player has given up.
+    var moment: Double { let now = player.currentTime().seconds; return now.isFinite ? now : 0 }
+    var failed: Bool { player.status == .failed || loop?.status == .failed || player.currentItem?.status == .failed }
     /// Its size and place, in macOS's words and not ours. For the notes.
     var whereabouts: String {
         let facts = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(windowNumber)) as? [[String: Any]])?.first
@@ -99,7 +102,7 @@ final class Lock {
     /// Only where the clock is at the top and the password at the bottom, which the veil below counts on, and before Apple stopped it.
     nonisolated static let offered = (14...26).contains(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
     private lazy var sky: Sky? = Lock.offered ? Sky() : nil
-    private var panes: [Pane] = [], watch: Task<Void, Never>?, busy: NSObjectProtocol?, awake = true
+    private var panes: [Pane] = [], watch: Task<Void, Never>?, busy: NSObjectProtocol?, awake = true, mended = 0
 
     /// Is it locked right now? macOS keeps the answer in a public list of facts about the session.
     static var locked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
@@ -125,11 +128,16 @@ final class Lock {
             guard Lock.locked, self.fits else { self.drop(Lock.locked ? "a screen changed before it showed. down" : "it wasn't locked after all. down"); return }
             self.note("moving, ready: \(self.panes.map { $0.ready }). macOS has it as \(self.panes.map { $0.whereabouts }.joined(separator: " and "))")
             self.panes.forEach { $0.move(self.awake); $0.appear() }
-            /* macOS says when you've unlocked, and when a screen comes or goes. If that word ever goes missing, this notices by itself */
+            /* macOS says when you've unlocked, and when a screen comes or goes. If that word ever goes missing, this notices by itself. And if the film has stopped, which a long sleep can do, it starts over */
+            var last: [Double] = [], still = 0
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 if Task.isCancelled { return }
                 guard Lock.locked, self.fits else { self.drop(Lock.locked ? "noticed a screen had changed. down" : "noticed it was unlocked. down"); return }
+                let now = self.panes.map { $0.moment }
+                still = self.awake && (self.panes.contains { $0.failed } || now == last) ? still + 1 : 0
+                last = now
+                if still > 1, self.mended < 3 { self.mended += 1; self.note("it had stopped. starting over"); self.show(film, after: 0); return }
             }
         }
     }
@@ -140,15 +148,8 @@ final class Lock {
         awake = on
         panes.forEach { $0.move(on) }
     }
-    /// What happened the last few times, for `Tilde --desktops`. You can't watch the menu while the screen is locked. Times only, no dates, and it stays in tilde's own settings.
-    static var notes: [String] { UserDefaults.standard.stringArray(forKey: "lock notes") ?? [] }
-    func note(_ what: String) {
-        let clock = DateFormatter()
-        clock.locale = Locale(identifier: "en_US_POSIX")
-        clock.dateFormat = "HH:mm:ss"
-        UserDefaults.standard.set(Array((Lock.notes + ["\(clock.string(from: Date()))  \(what)"]).suffix(24)), forKey: "lock notes")
-        UserDefaults.standard.removeObject(forKey: "lock note")              // 1.5 kept them in one line
-    }
+    /// What happened the last few times, for `Tilde --desktops`. You can't watch the menu while the screen is locked.
+    func note(_ what: String) { Diary.write(what, in: Diary.lock) }
     /// Down it comes. `why` is for the notes.
     func drop(_ why: String? = nil) {
         let wasUp = !panes.isEmpty
@@ -158,7 +159,7 @@ final class Lock {
         panes = []
         if let busy { ProcessInfo.processInfo.endActivity(busy) }
         busy = nil
-        if let why, wasUp { note(why) }                                      // last, so writing it down never keeps the wallpaper up
+        if let why { mended = 0; if wasUp { note(why) } }                    // last, so writing it down never keeps the wallpaper up
     }
 
     // MARK: the veil

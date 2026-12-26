@@ -4,15 +4,17 @@ import { isMac } from "./env.js";
 import { SCENES, find } from "./scenes.js";
 
 const video = $("desk"), under = $("under"), screen = $("screen"), eight = $("eight"), calm = matchMedia("(prefers-reduced-motion:reduce)"), wait = ms => new Promise(r => setTimeout(r, ms));
-let ctx, near = false, up = "last-light", look = null, held = false, loaded, shown = "last-light", turn = 0; const peeks = {};
+let ctx, near = false, up = "last-light", look = null, job = null, held = false, loaded, shown = "last-light", turn = 0; const peeks = {};
 
+/* the round buttons, like the app's: no words on them, so pointing at one says what it does. The first two only pretend, because a web page can't do that to your Mac */
+const on = { login: true, lock: false }, JOBS = [["login", () => "There when I log in", () => "power", "When I log in"], ["lock", () => "Alive on the lock screen", () => "lock", "On the lock screen"], ["hold", () => held ? "Carry on" : "Hold still", () => held ? "play" : "pause"], ["down", () => "Take it down", () => "eject"], ["quit", () => "Quit", () => "close"]], feet = {};
 /* what the little window says, and which tile is the bright one */
 const face = () => {
   /* each wallpaper has its own little picture, so a slow one can't leave the last one up */
   const s = find(look ?? up), old = $("peek"), pic = s ? peeks[s.slug] ??= el("img", { src: `previews/peek-${s.slug}.webp`, width: 744, height: 468, alt: "" }) : old; if (pic !== old) { old.removeAttribute("id"); pic.id = "peek"; old.replaceWith(pic); } pic.hidden = !s;
-  $("pname").textContent = s?.name ?? "Nothing up yet"; $("pstate").textContent = !s ? "Pick one" : s.slug !== up ? "Click to hang it" : held ? "Holding still" : "On your wall";
+  const j = JOBS.find(([k]) => k === job); $("pname").textContent = j ? j[3] ?? j[1]() : s?.name ?? "Nothing up yet"; $("pstate").textContent = j ? job in on ? on[job] ? "On" : "Off" : "" : !s ? "Pick one" : s.slug !== up ? "Click to hang it" : held ? "Holding still" : "On your wall";
   for (const b of eight.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.s === up);
-  fill($("phold"), icon(held ? "play" : "pause", 14), held ? "Carry on" : "Hold still"); $("phold").disabled = $("pdown").disabled = !up;
+  for (const [k, name, sign] of JOBS) { const b = feet[k]; if (!b) continue; if (b.dataset.sign !== sign()) { b.dataset.sign = sign(); fill(b, icon(sign(), 20)); } b.setAttribute("aria-label", b.title = name()); if (k in on) b.setAttribute("aria-pressed", on[k]); } if (feet.hold) feet.hold.disabled = feet.down.disabled = !up;
 };
 /* the still lies under the clip as a picture of its own. Safari doesn't always show the one a video brings with it */
 const still = u => { video.poster = under.src = u; };
@@ -31,19 +33,26 @@ export const desk = {
     picture(ctx.still(slug)).then(u => { if (shown === slug && up === slug) still(u); }); if (ctx.calm()) { loaded = null; return; }
     ctx.clip(slug).then(u => { if (loaded === slug) { video.src = u; desk.play(); } });
   },
-  play() { if (!ctx) return; if (!near || !up || held || ctx.calm()) return video.pause(); if (!video.src) return void desk.load(); video.play().catch(() => {}); },
+  play() { if (!ctx) return; screen.classList.toggle("near", near && !ctx.calm()); if (!near || !up || held || ctx.calm()) return video.pause(); if (!video.src) return void desk.load(); video.play().catch(() => {}); },
 };
+
+/* pointed at with a mouse, or reached with the keyboard */
+const notice = (b, tell) => { b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") tell(true); }); b.addEventListener("pointerleave", () => tell(false)); b.addEventListener("focus", () => { if (b.matches(":focus-visible")) tell(true); }); b.addEventListener("blur", () => tell(false)); };
+const open = yes => { $("pane").hidden = !yes; $("tilde").setAttribute("aria-expanded", yes); if (!yes) { job = null; $("tilde").focus({ preventScroll: true }); } };
 
 export function setup(c) {
   ctx = c;
   fill(eight, SCENES.map(s => el("li", {}, el("button", { type: "button", data: { s: s.slug }, "aria-label": s.name, onclick: () => { if (s.slug !== up) hang(s.slug); } }, el("i", {}, icon(s.slug, 30))))));
   for (const b of eight.querySelectorAll("button")) {
     const peek = on => { look = on ? b.dataset.s : null; face(); };
-    b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") peek(true); }); b.addEventListener("pointerleave", () => peek(false)); b.addEventListener("focus", () => peek(true)); b.addEventListener("blur", () => peek(false));
+    notice(b, peek);
   }
+  const press = { login() { on.login = !on.login; }, lock() { on.lock = !on.lock; }, hold() { held = !held; desk.play(); }, down() { hang(null); }, quit() { hang(null); open(false); } };
+  fill($("feet"), JOBS.map(([k]) => { const b = feet[k] = el("button", { type: "button", id: "p" + k, onclick: () => { press[k](); face(); } }); notice(b, yes => { job = yes ? k : job === k ? null : job; face(); }); return b; }));
   /* a clip that won't play goes away again, and there's the still */
   video.addEventListener("error", () => { if (!video.getAttribute("src")) return; video.removeAttribute("src"); video.load(); });
-  $("phold").onclick = () => { held = !held; face(); desk.play(); }; $("pdown").onclick = () => hang(null); face();
+  /* the ~ opens and shuts it, like on a Mac */
+  $("tilde").onclick = () => open($("pane").hidden); face();
   new IntersectionObserver(([e]) => { near = e.isIntersecting; if (near && loaded !== up) desk.load(); else desk.play(); }, { rootMargin: "120px" }).observe(screen);
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 

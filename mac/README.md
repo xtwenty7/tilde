@@ -13,8 +13,9 @@ You need Apple's command line tools (`xcode-select --install`). A copy you build
 | --- | --- |
 | `Tilde.swift` | Does the work: the wall, the eyelids, the eight, your own |
 | `Still.swift` | Gives macOS a still of what's hung, for swipes, previews and the lock screen, and puts your old wallpaper back after |
+| `Lock.swift` | Keeps it moving on the lock screen |
 | `Menu.swift` | Draws the menu |
-| `shelf/` | The eight: a wallpaper, a small preview, a still and an icon for each, and `list.json` with their fingerprints |
+| `shelf/` | The eight: a wallpaper, a still and an icon for each, and `list.json` with their fingerprints |
 | `fonts/` | Geist and Science Gothic, cut down and renamed. Licences inside |
 | `RELEASE.md` | What the Releases page says |
 
@@ -29,13 +30,13 @@ You need Apple's command line tools (`xcode-select --install`). A copy you build
 
 `Tilde.entitlements` is the whole list of what it's allowed to do. To see it on a copy you downloaded: `codesign -d --entitlements - /Applications/tilde.app`
 
-## If a desktop shows the wrong wallpaper
+## If a desktop shows the wrong wallpaper, or it stops moving
 
 ```sh
 /Applications/tilde.app/Contents/MacOS/Tilde --desktops
 ```
 
-It says what macOS has on each desktop, and whether another live wallpaper app is running, in case that one is changing it.
+It says what macOS has on each desktop, and whether another live wallpaper app is running, in case that one is changing it. Under "the wall" it lists what happened lately: when it opened, how long your Mac slept, and whether the film had stopped and needed a new player. After a restart or a long sleep, `python3 tests/back.py` reads all that for you.
 
 ## Releasing a new version
 

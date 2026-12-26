@@ -1,7 +1,6 @@
 //  The menu: one drop of glass with the wall showing through it, and white for whatever is up.
 
 import AppKit
-import AVFoundation
 import CoreText
 import SwiftUI
 
@@ -57,18 +56,25 @@ enum Look {
 
 // MARK: - The menu
 
+/// The round buttons at the bottom. There's no word on any of them, so pointing at one says what it does in the window at the top, and macOS says it to whoever can't see it.
+enum Job: Hashable { case login, lock, hold, down, quit }
+
 struct MenuView: View {
     @ObservedObject var tilde: Tilde
+    @State private var near: Job?
+    init(tilde: Tilde) { self.tilde = tilde }
 
     private var shown: String? { tilde.look ?? tilde.up }
     private var still: NSImage? { shown.flatMap { $0 == Store.yours ? tilde.poster : Look.stills[$0] } }
     private var title: String {
         if tilde.catching { return "let go" }
+        if let near { return short(near) }
         guard let shown else { return "nothing up yet" }
         return Store.name(shown)
     }
     private var status: String {
         if tilde.catching { return "to hang it" }
+        if let near { return state(near) }
         guard let shown else { return "pick one" }
         if shown != tilde.up { return "click to hang it" }
         if tilde.held { return "holding still" }
@@ -89,8 +95,7 @@ struct MenuView: View {
                 }
             }
             OwnRow(tilde: tilde, point: { point(Store.yours, $0) })
-            switches
-            buttons
+            controls
         }
         .padding(Look.gap)
         .frame(width: 392)
@@ -98,24 +103,27 @@ struct MenuView: View {
         .background(Backing())
         .background(Shade())
         .padding(Look.air)
+        .onChange(of: tilde.open) { _ in near = nil }
     }
 
     private func pick(_ slug: String) { if slug != tilde.up { tilde.hang(slug) } }
     private func point(_ slug: String, _ on: Bool) { if on { tilde.look = slug } else if tilde.look == slug { tilde.look = nil } }
 
+    /// A still, and light moving over it like it does over glass. It used to be a film. A still is lighter on your Mac, and it means your own video is only ever played in one place.
     private var window: some View {
         let shape = RoundedRectangle(cornerRadius: Look.inner, style: .continuous)
         return ZStack(alignment: .bottom) {
             Color.black
             if let still { Image(nsImage: still).resizable().aspectRatio(contentMode: .fill).frame(width: 376, height: 236).clipped().id(shown).transition(.opacity) }
-            Peephole(slug: shown, take: tilde.takes, moving: tilde.open && !tilde.resting && !(tilde.held && shown == tilde.up))
+            Sheen(on: tilde.open).allowsHitTesting(false)
             LinearGradient(stops: [.init(color: .clear, location: 0.46), .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(title).font(Look.display(24)).tracking(-0.4)
                 Spacer(minLength: 0)
-                Text(status).font(Look.text(13)).foregroundColor(Look.grey(0xd2d2d2))
+                Text(status).font(Look.text(13)).foregroundColor(Look.grey(0xd2d2d2)).layoutPriority(1)
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(EdgeInsets(top: 0, leading: 18, bottom: 13, trailing: 18))
         }
         .frame(width: 376, height: 236)
@@ -125,34 +133,108 @@ struct MenuView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var switches: some View {
-        VStack(spacing: 0) {
-            Toggle(tilde.settled ? "there when i log in" : "move me to applications first", isOn: Binding(get: { tilde.login }, set: { tilde.atLogin($0) }))
-                .toggleStyle(Flick()).disabled(!tilde.settled).frame(height: 42)
-            if Lock.offered {
-                Color.white.opacity(0.1).frame(height: 1)
-                Toggle("alive on the lock screen", isOn: Binding(get: { tilde.locks }, set: { tilde.onLock($0) })).toggleStyle(Flick()).frame(height: 42)
-            }
-        }
-        .font(Look.text(14.5))
-        .padding(.horizontal, 14)
-        .drop(RoundedRectangle(cornerRadius: Look.box, style: .continuous))
-    }
+    // MARK: the round ones
 
-    private var buttons: some View {
-        HStack(spacing: 6) {
-            Button { tilde.hold(!tilde.held) } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: tilde.held ? "play.fill" : "pause.fill").font(.system(size: 10.5, weight: .medium)).frame(width: 12)
-                    Text(tilde.held ? "carry on" : "hold still")
+    private var controls: some View {
+        HStack(spacing: 0) {
+            ForEach(Lock.offered ? [Job.login, .lock, .hold, .down, .quit] : [.login, .hold, .down, .quit], id: \.self) { job in
+                Button { press(job) } label: {
+                    Image(systemName: symbol(job)).font(.system(size: 18, weight: .medium))
+                        .overlay(alignment: .topTrailing) { if job == .login, tilde.forgot { Circle().fill(Look.warm).frame(width: 7, height: 7).offset(x: 9, y: -7) } }
                 }
+                .buttonStyle(Orb(lit: lit(job)))
+                .disabled(!able(job))
+                .onHover { on in if on { near = job } else if near == job { near = nil } }
+                .help(name(job))
+                .accessibilityLabel(name(job))
+                .accessibilityValue(state(job))
+                .accessibilityAddTraits(lit(job) ? .isSelected : [])
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(Bead())
-            .disabled(tilde.up == nil)
-            Button("take it down") { tilde.takeDown() }.buttonStyle(Bead()).disabled(tilde.up == nil)
-            Button("quit") { tilde.quit() }.buttonStyle(Bead(width: 76)).foregroundColor(Look.soft)
         }
-        .font(Look.text(14.5))
+        .padding(.vertical, 5)
+    }
+    private func symbol(_ job: Job) -> String {
+        switch job {
+        case .login: return "power"
+        case .lock: return "lock.fill"
+        case .hold: return tilde.held ? "play.fill" : "pause.fill"
+        case .down: return "eject.fill"
+        case .quit: return "xmark"
+        }
+    }
+    private func name(_ job: Job) -> String {
+        switch job {
+        case .login: return !tilde.settled ? "move me to applications" : tilde.forgot ? "your mac switched this off" : "there when i log in"
+        case .lock: return "alive on the lock screen"
+        case .hold: return tilde.held ? "carry on" : "hold still"
+        case .down: return "take it down"
+        case .quit: return "quit"
+        }
+    }
+    /// The same, short enough for the window at the top.
+    private func short(_ job: Job) -> String {
+        switch job {
+        case .login: return !tilde.settled ? "move me" : tilde.forgot ? "switched off" : "when i log in"
+        case .lock: return "on the lock screen"
+        default: return name(job)
+        }
+    }
+    private func state(_ job: Job) -> String {
+        switch job {
+        case .login: return !tilde.settled ? "to applications first" : tilde.login ? "on" : tilde.forgot ? "by your mac" : "off"
+        case .lock: return tilde.locks ? "on" : "off"
+        default: return ""
+        }
+    }
+    private func lit(_ job: Job) -> Bool { job == .login ? tilde.login : job == .lock ? tilde.locks : false }
+    private func able(_ job: Job) -> Bool {
+        switch job {
+        case .login: return tilde.settled
+        case .hold, .down: return tilde.up != nil
+        default: return true
+        }
+    }
+    private func press(_ job: Job) {
+        switch job {
+        case .login: tilde.atLogin(!tilde.login)
+        case .lock: tilde.onLock(!tilde.locks)
+        case .hold: tilde.hold(!tilde.held)
+        case .down: tilde.takeDown()
+        case .quit: tilde.quit()
+        }
+    }
+}
+
+/// Two soft lights that drift, and a thin streak that crosses now and then, as if someone were tilting the pane. It only moves while the menu is open, and not at all if you've asked macOS for less motion.
+struct Sheen: View {
+    let on: Bool
+    private let size = CGSize(width: 376, height: 236)
+    private var moves: Bool { on && !Look.posing && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !moves)) { now in
+            let t = moves ? now.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600) : 2.4
+            ZStack {
+                glow(.white.opacity(0.20), 210, x: 0.5 + 0.44 * sin(t * 0.37), y: 0.28 + 0.26 * cos(t * 0.29))
+                glow(Look.grey(0x9fb6dc).opacity(0.24), 190, x: 0.5 - 0.46 * sin(t * 0.23 + 1), y: 0.62 + 0.30 * sin(t * 0.31))
+                streak(at: (t / 8.5).truncatingRemainder(dividingBy: 1))
+            }
+            .frame(width: size.width, height: size.height)
+        }
+        .blendMode(.screen)
+        .accessibilityHidden(true)
+    }
+    private func glow(_ colour: Color, _ reach: CGFloat, x: Double, y: Double) -> some View {
+        RadialGradient(colors: [colour, .clear], center: .center, startRadius: 0, endRadius: reach)
+            .frame(width: reach * 2, height: reach * 2)
+            .position(x: size.width * CGFloat(x), y: size.height * CGFloat(y))
+    }
+    private func streak(at way: Double) -> some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.05), location: 0.32), .init(color: .white.opacity(0.22), location: 0.5), .init(color: .white.opacity(0.05), location: 0.62), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+            .frame(width: 120, height: size.height * 2)
+            .rotationEffect(.degrees(20))
+            .position(x: -150 + (size.width + 300) * CGFloat(way), y: size.height / 2)
     }
 }
 
@@ -184,7 +266,7 @@ struct Tile: View {
     }
 }
 
-/// Your own one: click to choose a video, or drop one anywhere on the menu.
+/// Your own one: click to choose a video, or drop one anywhere on the menu. It also keeps the wallpapers above it apart from the buttons below.
 struct OwnRow: View {
     @ObservedObject var tilde: Tilde
     let point: (Bool) -> Void
@@ -200,14 +282,14 @@ struct OwnRow: View {
                             Image(nsImage: poster).resizable().aspectRatio(contentMode: .fill).frame(width: 44, height: 44).clipShape(thumb)
                         } else {
                             thumb.fill(Color.white.opacity(tilde.catching ? 0.35 : 0.12))
-                            Image(systemName: "plus").font(.system(size: 15, weight: .medium))
+                            Image(systemName: "plus").font(.system(size: 16, weight: .medium))
                         }
                         thumb.strokeBorder(Look.rim, lineWidth: 1)
                     }
                     .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("hang your own").font(Look.strong(15))
-                        Text(tilde.trouble ?? "made one on the site? drop it on the ~").font(Look.text(13.5)).foregroundColor(tilde.trouble == nil ? Look.soft : Look.warm)
+                        if let trouble = tilde.trouble { Text(trouble).font(Look.text(13.5)).foregroundColor(Look.warm) }
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -216,9 +298,16 @@ struct OwnRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(Press())
-            if tilde.poster != nil { Button("swap") { tilde.choose() }.buttonStyle(Bead(width: 62, height: 32)).font(Look.text(13.5)) }
+            .help("choose a video, or drop one on the ~")
+            if tilde.poster != nil {
+                Button { tilde.choose() } label: { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 13.5, weight: .medium)) }
+                    .buttonStyle(Orb(lit: false, size: 36))
+                    .help("swap it for another")
+                    .accessibilityLabel("swap it for another")
+            }
         }
-        .padding(EdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12))
+        .padding(.horizontal, 12)
+        .frame(height: 66)
         .drop(RoundedRectangle(cornerRadius: Look.box, style: .continuous), near: near)
         .animation(.easeOut(duration: 0.14), value: near)
         .onHover { near = $0; if tilde.poster != nil { point($0) } }
@@ -290,118 +379,26 @@ struct Press: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.scaleEffect(configuration.isPressed ? 0.965 : 1).animation(.spring(response: 0.26, dampingFraction: 0.6), value: configuration.isPressed) }
 }
 
-/// A button you can see is a button: a long drop with a word in it. It gives a little when you press it.
-struct Bead: ButtonStyle {
-    var width: CGFloat?, height: CGFloat = 42
-    func makeBody(configuration: Configuration) -> some View { Shell(label: configuration.label, down: configuration.isPressed, width: width, height: height) }
+/// A round drop with a sign in it. It turns white when whatever it stands for is on, and gives a little when you press it.
+struct Orb: ButtonStyle {
+    let lit: Bool
+    var size: CGFloat = 54
+    func makeBody(configuration: Configuration) -> some View { Shell(label: configuration.label, down: configuration.isPressed, lit: lit, size: size) }
     struct Shell<Label: View>: View {
-        let label: Label, down: Bool, width: CGFloat?, height: CGFloat
+        let label: Label, down: Bool, lit: Bool, size: CGFloat
         @Environment(\.isEnabled) private var on
         @State private var near = false
         var body: some View {
-            label.lineLimit(1)
-                .frame(maxWidth: width ?? .infinity)
-                .frame(width: width, height: height)
-                .drop(Capsule(style: .continuous), near: on && (near || down))
-                .contentShape(Capsule(style: .continuous))
-                .opacity(on ? 1 : 0.45)
-                .scaleEffect(down ? 0.955 : 1)
+            label.foregroundColor(lit ? .black : .white)
+                .frame(width: size, height: size)
+                .drop(Circle(), lit: lit, near: on && (near || down))
+                .contentShape(Circle())
+                .opacity(on ? 1 : 0.4)
+                .scaleEffect(down ? 0.92 : 1)
                 .animation(.spring(response: 0.26, dampingFraction: 0.6), value: down)
                 .animation(.easeOut(duration: 0.14), value: near)
+                .animation(.easeOut(duration: 0.18), value: lit)
                 .onHover { near = $0 }
         }
-    }
-}
-
-struct Flick: ToggleStyle {
-    @Environment(\.isEnabled) private var on
-    func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
-            HStack {
-                configuration.label
-                Spacer(minLength: 0)
-                Capsule().fill(configuration.isOn ? AnyShapeStyle(Look.drop) : AnyShapeStyle(Color.white.opacity(0.16))).frame(width: 46, height: 24)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) { Capsule().fill(configuration.isOn ? Color.black : Color.white).frame(width: 25, height: 18).padding(3) }
-                    .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isOn)
-            }
-            .contentShape(Rectangle())
-            .opacity(on ? 1 : 0.5)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
-    }
-}
-
-/// The moving picture in the little window. It lies over the still, and starts if you stay a moment.
-struct Peephole: NSViewRepresentable {
-    let slug: String?, take: Int, moving: Bool
-    func makeNSView(context: Context) -> Peep { Peep(frame: .zero) }
-    func updateNSView(_ view: Peep, context: Context) { view.show(slug, take, moving: moving && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) }
-}
-
-final class Peep: NSView {
-    private var player: AVQueuePlayer?, loop: AVPlayerLooper?, picture: AVPlayerLayer?
-    private var slug: String?, take = 0, moving = false, wait: Task<Void, Never>?, calm: Task<Void, Never>?
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        layer = CALayer()
-        layer?.masksToBounds = true
-        layer?.cornerRadius = Look.inner                                     // the moving picture is round on its own, in case nobody else cuts it
-        layer?.cornerCurve = .continuous
-        wantsLayer = true
-    }
-    required init?(coder: NSCoder) { fatalError("not used") }
-    override func setFrameSize(_ size: NSSize) {
-        super.setFrameSize(size)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        picture?.frame = CGRect(origin: .zero, size: size)
-        CATransaction.commit()
-    }
-    func show(_ next: String?, _ version: Int, moving on: Bool) {
-        moving = on
-        if next != slug || (next == Store.yours && version != take) {
-            (slug, take) = (next, version)
-            stop()
-        }
-        if on, player == nil, wait == nil, slug != nil {
-            wait = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 180_000_000)
-                guard let self, !Task.isCancelled else { return }
-                self.start()
-            }
-        }
-        on ? player?.play() : player?.pause()
-    }
-    private func start() {
-        guard let slug, let film = slug == Store.yours ? Store.yourFilm : Store.part(slug, "preview.mp4") else { return }
-        if slug == Store.yours {                                             // a stranger's video. If this is what brings tilde down, it should know next time
-            UserDefaults.standard.set(true, forKey: "peeking")
-            calm = Task {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                if !Task.isCancelled { UserDefaults.standard.removeObject(forKey: "peeking") }
-            }
-        }
-        let next = AVQueuePlayer()
-        next.isMuted = true
-        next.preventsDisplaySleepDuringVideoPlayback = false
-        loop = AVPlayerLooper(player: next, templateItem: AVPlayerItem(asset: Store.sealed(film)))
-        let over = AVPlayerLayer(player: next)
-        over.videoGravity = .resizeAspectFill
-        over.frame = bounds
-        layer?.addSublayer(over)
-        (player, picture) = (next, over)
-        if moving { next.play() }
-    }
-    private func stop() {
-        wait?.cancel()
-        wait = nil
-        if let calm { calm.cancel(); UserDefaults.standard.removeObject(forKey: "peeking") }
-        calm = nil
-        loop?.disableLooping()
-        player?.pause()
-        picture?.removeFromSuperlayer()
-        (player, loop, picture) = (nil, nil, nil)
     }
 }

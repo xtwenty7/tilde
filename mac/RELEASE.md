@@ -1,6 +1,15 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.6.1:** four small fixes to the lock screen, after neigh sayer, a second ai, went through the code. it checks with macos that your mac really is locked before it does anything, it comes down if macos won't have it there, and it holds still if low power mode comes on while you're away.
+**new in 1.7:**
+
+- the menu has no words on its buttons any more. point at a sign and it says what it does. the picture at the top is a still, with light moving over it like it does over glass.
+- a new "fully charged": a kite, four bolts of lightning, and a battery the size of a house. all that to charge a phone.
+- a new "slow ride": wading home across a lake, with the moon right behind her. every letter moves with the horse it's on, so the edges are clean. wait for the hat.
+- the download is about a third of what it was. the wallpapers are the same size on your screen, just packed tighter.
+- after a long sleep, your wallpaper could come back as a still, and only moved again once you picked another one. now tilde goes round when your mac wakes up and puts it right, and keeps an eye on it from then on.
+- if your mac switches off "there when i log in", the menu tells you.
+
+**1.6.1:** four small fixes to the lock screen, after neigh sayer, a second ai, went through the code. it checks with macos that your mac really is locked before it does anything, it comes down if macos won't have it there, and it holds still if low power mode comes on while you're away.
 
 **1.6:** the menu is made of glass now. your wall shows through it, everything you can press is a real button, and on macos 26 it's apple's own liquid glass. and there's a chicken in the back of tree run.
 

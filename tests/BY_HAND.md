@@ -1,10 +1,10 @@
 # By hand
 
-The scripts test what a script can. These thirteen need a person. Do them on your own Mac and your own copy of the site, by the rules in [the brief](../PENTEST_BRIEF.md).
+The scripts test what a script can. These eighteen need a person. Do them on your own Mac and your own copy of the site, by the rules in [the brief](../PENTEST_BRIEF.md).
 
 Write down what you saw, even when it's boring. A pass nobody wrote down doesn't count.
 
-**Last run:** 25 December 2026, by the owner, on a MacBook Pro with macOS 26.7. Ten of the thirteen are done, and all ten pass, one of them on 1.6.1 and the rest on 1.5.5 or 1.5.4. One failed first, and says so. Number 5 needs a Mac with two accounts. Numbers 11 to 13 are new, from [neigh sayer's review](../evidence/2026-12-25-lock-screen-review.md). Version 1.6.1 changed how the lock screen wallpaper starts, so 1 and 4 are worth doing again on it.
+**Last run:** 25 December 2026, by the owner, on a MacBook Pro with macOS 26.7. Of the first thirteen, ten are done, and all ten pass, one of them on 1.6.1 and the rest on 1.5.5 or 1.5.4. One failed first, and says so. Number 5 needs a Mac with two accounts. Numbers 11 to 13 are new, from [neigh sayer's review](../evidence/2026-12-25-lock-screen-review.md). Version 1.6.1 changed how the lock screen wallpaper starts, so 1 and 4 are worth doing again on it. Numbers 14 to 18 are newer still: 14 failed in ordinary use on 1.6.1, on 26 December 2026, and version 1.7 is meant to fix it.
 
 The owner made tilde, so this isn't an independent test.
 
@@ -30,6 +30,18 @@ Switch on "alive on the lock screen" first. Lock with ctrl + cmd + Q.
 | 6 | Run `python3 tests/crash.py video`. It hangs the newest video in your Downloads, crashes tilde just as it goes up, and opens it again | Nothing moving, the menu open with a message saying why, and its copy of your video gone | **Pass,** 1.5.4 on macOS 26.7, 25 December 2026, by the owner. Crashed at 16:25:39, opened again by 16:25:45. Nothing up, the menu open by itself with "that one made tilde fall over. try another", and a + where the video had been |
 | 7 | With a wallpaper up and "alive on the lock screen" on, run `python3 tests/crash.py lock`, then lock. It crashes tilde a moment later, and opens it again once you're back in | Never let you in without your password. "Alive on the lock screen" has switched itself off | **Pass,** 1.5.4 on macOS 26.7, 25 December 2026, by the owner. Locked at 16:30:56, crashed at 16:30:58, still locked until the owner signed in at 16:31:08. The switch had turned itself off |
 | 8 | Download `tilde.dmg` from the Releases page. Run `shasum -a 256 ~/Downloads/tilde.dmg` | Match the SHA-256 on that page | **Pass,** `tilde.dmg` 1.5.4 from the site's own button, 25 December 2026, by the owner. `b09d80ab…f1d99`, the same as the page. A copy with one byte changed gave `a1105286…b3aa7` |
+
+## Asleep, off, and on again
+
+Have a wallpaper up, and don't touch the ~ menu when you're back until you've looked: picking a wallpaper hides the very thing you're testing. Then run `python3 tests/back.py`. It says when your Mac started, when tilde did, and whether the film was moving. [What this is about](../evidence/2026-12-26-coming-back.md).
+
+| # | Do this | It should | What you saw |
+| --- | --- | --- | --- |
+| 14 | Close the lid for the night, or for three hours at least. Open it and sign in | Be moving within five seconds | **Fail,** 1.6.1 on macOS 26.7, 26 December 2026, by the owner: after a long time shut, "animation wasn't there, it took switching to different wallpaper to bring it back". **1.7: pass so far,** on the same Mac and the same day: 99 minutes with the lid shut, during which the Mac half woke several times by itself. tilde says it was moving again 12 seconds after the Mac woke, and that includes signing in. That's short of the three hours this test asks for, so a whole night is still to come |
+| 15 | Switch on "there when i log in". Restart, and sign in | Show the still at first, then move, with the ~ back in the menu bar and nothing for you to do | **Pass,** 1.7 on macOS 26.7, 26 December 2026, by the owner: the still was there straight away, and it was moving about five seconds after signing in. `tests/back.py` agrees. Nearly all of that is macOS getting round to opening tilde, which then took about a second |
+| 16 | The same, but shut down, wait a minute, and switch it on again | The same | **Not tested** |
+| 17 | Switch "there when i log in" off. Restart. Then open tilde yourself | Leave you a still and no ~. Once you open tilde, hang the same wallpaper again, moving | **Not tested** |
+| 18 | Run `python3 tests/back.py break`. It stops macOS's video decoders while your wallpaper is up, so you don't have to wait for a night | Be moving again within a minute | **Not tested** |
 
 ## The site
 
