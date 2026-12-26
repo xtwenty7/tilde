@@ -109,12 +109,14 @@ final class Lock {
     /// `rest` is how long macOS gets to put its own still up first.
     func show(_ film: URL, after rest: Double) {
         drop()
-        guard let sky else { return }
+        guard Lock.locked, let sky else { return }                           // whoever asked, macOS has the last word
         busy = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "a wallpaper on the lock screen")
         panes = NSScreen.screens.map { Pane(on: $0, film) }
         var said: [Int32] = []
         for pane in panes { pane.orderFrontRegardless(); said.append(sky.lift(pane)) }
         note("cut for \(panes.map { "\(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " and ")), macOS said \(said)")
+        /* 0 is a yes. After anything else, that pane is still down among the ordinary windows, and could lie over your desktop for a moment when you unlock */
+        guard said.allSatisfy({ $0 == 0 }) else { drop("macOS wouldn't have it on the lock screen. down"); return }
         watch = Task { [weak self] in
             for _ in 0..<80 { if self?.panes.allSatisfy({ $0.ready }) != false { break }; try? await Task.sleep(nanoseconds: 25_000_000) }
             try? await Task.sleep(nanoseconds: UInt64(rest * 1_000_000_000))
@@ -133,7 +135,11 @@ final class Lock {
     }
     /// The see-through parts are cut for one size of screen, in one place. On any other they'd be in the wrong spot, and the wallpaper could lie over the password.
     var fits: Bool { panes.map { $0.frame } == NSScreen.screens.map { $0.frame } }
-    func move(_ on: Bool) { awake = on; panes.forEach { $0.move(on) } }
+    func move(_ on: Bool) {
+        if on != awake, !panes.isEmpty { note(on ? "moving again" : "holding still") }
+        awake = on
+        panes.forEach { $0.move(on) }
+    }
     /// What happened the last few times, for `Tilde --desktops`. You can't watch the menu while the screen is locked. Times only, no dates, and it stays in tilde's own settings.
     static var notes: [String] { UserDefaults.standard.stringArray(forKey: "lock notes") ?? [] }
     func note(_ what: String) {

@@ -36,4 +36,4 @@ The owner deleted their own copy, downloaded the release in Chrome on macOS 26.7
 
 ## Not tested yet
 
-Safari, a real phone, macOS 13 to 15, an Intel Mac, a hostile video, and the friend's test.
+Safari, a real phone, macOS 13 to 15, an Intel Mac, a hostile video, and a person trying to break in.

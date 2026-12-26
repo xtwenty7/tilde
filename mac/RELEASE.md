@@ -1,6 +1,8 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.6:** the menu is made of glass now. your wall shows through it, everything you can press is a real button, and on macos 26 it's apple's own liquid glass. and there's a chicken in the back of tree run.
+**new in 1.6.1:** four small fixes to the lock screen, after neigh sayer, a second ai, went through the code. it checks with macos that your mac really is locked before it does anything, it comes down if macos won't have it there, and it holds still if low power mode comes on while you're away.
+
+**1.6:** the menu is made of glass now. your wall shows through it, everything you can press is a real button, and on macos 26 it's apple's own liquid glass. and there's a chicken in the back of tree run.
 
 **1.5.5:** the lock screen wallpaper keeps out of the way of your screen saver. before, it was drawn on top of it.
 

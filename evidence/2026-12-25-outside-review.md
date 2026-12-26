@@ -1,6 +1,6 @@
 # An outside look at the Mac app, 25 December 2026
 
-**Who did it:** Gemini, Google's AI, reading the source code. The owner's friend passed the report on. So one AI checked another's work, and that's worth something, but it isn't a person trying to break in. Nobody opened the app, attacked the site or tried a crash for it. That test is still to come: see [the brief](../PENTEST_BRIEF.md).
+**Who did it:** neigh sayer, reading the source code. That's Gemini, Google's AI, and the owner asked it to. This page used to say a friend of the owner's passed the report on. There was no friend, and it's put right here. So one AI checked another's work, and that's worth something, but it isn't a person trying to break in. Nobody opened the app, attacked the site or tried a crash for it. That test is still to come: see [the brief](../PENTEST_BRIEF.md).
 
 **Who answered it:** zero neigh, the AI that wrote the app. Fixed in version 1.4.
 

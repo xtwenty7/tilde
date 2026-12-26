@@ -352,7 +352,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     private let memory = UserDefaults.standard, still = Still(), lock = Lock()
     private var walls: [Wall] = []
     private var film: URL?
-    private var job: Task<Void, Never>?, caution: Task<Void, Never>?, changing: Task<Void, Never>?
+    private var job: Task<Void, Never>?, caution: Task<Void, Never>?, changing: Task<Void, Never>?, asked: Task<Void, Never>?
     private var asleep = false, fell = false, saving = false
     private var outside: Any?
     private var closed = Date.distantPast
@@ -508,6 +508,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     /// What you see meanwhile is macOS's own still, which is the same picture.
     private func screensWillChange() {
         lock.drop("a screen is about to change. down")
+        asked?.cancel()
         walls.forEach { $0.alphaValue = 0 }
         changing?.cancel()
         changing = Task { @MainActor in
@@ -529,28 +530,38 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     @objc private func settle() {
         resting = ProcessInfo.processInfo.isLowPowerModeEnabled
         for wall in walls { wall.move(!held && !asleep && !resting && wall.occlusionState.contains(.visible)) }
+        lock.move(!held && !asleep && !resting)                              // you can lock it, then pull the charger out
     }
     /// macOS can send this one from a background thread, so hop to the main one first.
     @objc private nonisolated func powerChanged() { Task { @MainActor in self.settle() } }
-    @objc private func dozed() { asleep = true; settle(); lock.move(false) }
-    @objc private func woke() { asleep = false; settle(); lock.move(true) }
+    @objc private func dozed() { asleep = true; settle() }
+    @objc private func woke() { asleep = false; settle() }
 
     /// Locked. The same rules as on the desktop: nothing moves if you're holding still, saving the battery, or have asked macOS for less motion.
     @objc private func locked() { light(after: 0.5) }
     private func light(after rest: Double) {
-        guard locks, !saving, let film, !held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        memory.set(true, forKey: "locking")                                  // if this brings tilde down, it should know next time
-        lock.show(film, after: rest)
-        caution?.cancel()                                                    // the last one mustn't clear the note this one has just made
-        caution = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            if !Task.isCancelled { self.memory.removeObject(forKey: "locking") }
+        asked?.cancel()
+        guard locks else { return }
+        asked = Task { @MainActor in
+            /* any program on this Mac can say "the screen is locked", so nothing is made until macOS's own record says so too. That may be a moment behind the message */
+            for _ in 0..<20 where !Lock.locked { try? await Task.sleep(nanoseconds: 50_000_000) }
+            if Task.isCancelled { return }
+            guard Lock.locked else { self.lock.note("told it was locked, but it isn't. did nothing"); return }
+            guard self.locks, !self.saving, let film = self.film, !self.held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+            self.memory.set(true, forKey: "locking")                         // if this brings tilde down, it should know next time
+            self.lock.show(film, after: rest)
+            self.caution?.cancel()                                           // the last one mustn't clear the note this one has just made
+            self.caution = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if !Task.isCancelled { self.memory.removeObject(forKey: "locking") }
+            }
         }
     }
     @objc private func unlocked() { over("unlocked. down") }
     @objc private func saverStarted() {
         saving = true
         lock.drop("the screen saver started. down")
+        asked?.cancel()
         if locks { lock.note("macOS says: a screen saver") }
     }
     @objc private func saverStopped() {
@@ -558,7 +569,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         if locks { lock.note("macOS says: no more screen saver") }
         if Lock.locked { locked() }
     }
-    private func over(_ why: String) { saving = false; lock.drop(why); caution?.cancel(); memory.removeObject(forKey: "locking") }
+    private func over(_ why: String) { saving = false; lock.drop(why); asked?.cancel(); caution?.cancel(); memory.removeObject(forKey: "locking") }
     @objc private func steppedOut() { over("someone else's turn. down") }
     @objc private func steppedIn() { if Lock.locked { locked() } }
     func onLock(_ on: Bool) {

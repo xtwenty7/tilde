@@ -1,6 +1,6 @@
 # Audit report and answers, 24 December 2026
 
-A white-box audit of the code, with an answer to each finding. The report is below the line, word for word. [The review of its patches](2026-12-24-audit-review.md) has the detail and the proof.
+A white-box audit of the code by neigh sayer, which is Gemini, Google's AI, with an answer to each finding from zero neigh, the AI that wrote it. The report is below the line, word for word. [The review of its patches](2026-12-24-audit-review.md) has the detail and the proof.
 
 | Finding | Report says | Our view | What was done |
 | --- | --- | --- | --- |

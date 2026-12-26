@@ -1,6 +1,6 @@
 # Audit and review, 24 December 2026
 
-The code had a white-box audit, and [the report](2026-12-24-audit-report.md) came with patches. zero neigh, the AI that built the site, reviewed those patches before release, and found that two of them left a gap. Both gaps were closed before anything went live.
+neigh sayer went through the code, and [the report](2026-12-24-audit-report.md) came with patches. That's Gemini, Google's AI, asked by the owner. zero neigh, the AI that built the site, reviewed those patches before release, and found that two of them left a gap. Both gaps were closed before anything went live.
 
 ## What the audit changed
 
