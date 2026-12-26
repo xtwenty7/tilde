@@ -40,9 +40,9 @@ export function Hero({ names, items, moving, failed }) {
   const paint = () => {
     const p = at_(pulls.map(soft)), r = room(); ring.draw(p, { time: clock, lamp, show, stars: 1, fall: r.fall, sun: sun(r), hand: { press, life: clock * .7 } }); seat(p); return p;
   };
-  /* is this spot of the window on the hand? */
+  /* is this spot of the window on the hand? Held still, it's a statue, and there's nothing to press */
   const on = (x, y) => {
-    if (!ring || dead || hidden || fly || open >= 0 || !W) return false; const p = at_(pulls), box = canvas.getBoundingClientRect(), px = x - box.left, py = y - box.top; if (px < 0 || py < 0 || px > W || py > H) return false;
+    if (!ring || dead || hidden || fly || open >= 0 || !W || !moving()) return false; const p = at_(pulls), box = canvas.getBoundingClientRect(), px = x - box.left, py = y - box.top; if (px < 0 || py < 0 || px > W || py > H) return false;
     return lines(hold({ press })).some(([a, b, thick]) => { const [ax, ay] = p.onScreen(a), [bx, by] = p.onScreen(b), u = (bx - ax) * W, v = (by - ay) * H, qx = px - ax * W, qy = py - ay * H, t = clamp((qx * u + qy * v) / (u * u + v * v || 1), 0, 1); return Math.hypot(qx - u * t, qy - v * t) < thick * p.unit * H; });
   };
   /* the snap, frame by frame. It goes by the clock, so a slow computer drops frames and still arrives on time */
@@ -61,8 +61,8 @@ export function Hero({ names, items, moving, failed }) {
   const finish = () => { if (!fly) return; const { away } = fly; fly = undefined; press = 0; show = 1; canvas.classList.remove("fly"); canvas.removeAttribute("style"); stage.classList.remove("snapping"); hidden = away; if (!away) this.fit(); };
   const step = now => {
     going = 0; if (hidden || dead || !W) return; const dt = now - last; if (dt < FRAME - 2) return void (going = requestAnimationFrame(step)); last = now; const s = Math.min(.1, dt / 1000), live = moving();
-    if (fly) { if (live) soar(dt); else { if (!fly.into) arrive(); finish(); } if (fly) going = requestAnimationFrame(step); return; }
-    if (!live) { born = 1.9; pulls.forEach((_, i) => { pulls[i] = +(i === open); }); show = +(open < 0); if (goal !== undefined) { turn = goal; goal = undefined; } press = 0; paint(); return; }
+    if (fly) { soar(dt); if (fly) going = requestAnimationFrame(step); return; }        // a snap that has begun always lands, even if you hold everything still half-way
+    if (!live) { born = 1.9; pulls.forEach((_, i) => { pulls[i] = +(i === open); }); show = +(open < 0); if (goal !== undefined) { turn = goal; goal = undefined; } press = 0; over = false; stage.classList.remove("ready"); paint(); return; }
     /* a computer that can't keep up gets a softer picture, not a slower one */
     if (dt > 85) { if (++slow > 9 && fine > .45) { fine *= .7; slow = 0; this.fit(); } } else slow = Math.max(0, slow - 1);
     clock += s; born = Math.min(1.9, born + s); pulls.forEach((v, i) => { pulls[i] = i === open ? Math.min(1, v + s / .30) : Math.max(0, v - s / .24); }); show = open < 0 ? Math.min(1, show + s / .7) : Math.max(0, show - s / .55);

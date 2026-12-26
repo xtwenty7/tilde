@@ -49,9 +49,9 @@
     </div>
     <form class="knobs" id="knobs" hidden>
       <div class="group">
-        <fieldset class="knob"><legend>Motion</legend><div class="seg three"><i></i><label><input type="radio" name="motion" value="rain" checked>Rain</label><label><input type="radio" name="motion" value="ripple">Ripple</label><label><input type="radio" name="motion" value="quiet">Quiet</label></div></fieldset>
-        <fieldset class="knob"><legend>Made of</legend><div class="seg"><i></i><label><input type="radio" name="letters" value="" checked>Digits</label><label><input type="radio" name="letters" value="1">Letters</label></div></fieldset>
-        <fieldset class="knob"><legend>Colour</legend><div class="seg"><i></i><label><input type="radio" name="colour" value="" checked>Silver</label><label><input type="radio" name="colour" value="1">Original</label></div></fieldset>
+        <div class="knob" role="group" aria-label="Motion"><span aria-hidden="true">Motion</span><div class="seg three"><i></i><label><input type="radio" name="motion" value="rain" checked>Rain</label><label><input type="radio" name="motion" value="ripple">Ripple</label><label><input type="radio" name="motion" value="quiet">Quiet</label></div></div>
+        <div class="knob" role="group" aria-label="Made of"><span aria-hidden="true">Made of</span><div class="seg"><i></i><label><input type="radio" name="letters" value="" checked>Digits</label><label><input type="radio" name="letters" value="1">Letters</label></div></div>
+        <div class="knob" role="group" aria-label="Colour"><span aria-hidden="true">Colour</span><div class="seg"><i></i><label><input type="radio" name="colour" value="" checked>Silver</label><label><input type="radio" name="colour" value="1">Original</label></div></div>
       </div>
       <div class="group">
         <label class="knob">Depth<input type="range" name="depth" min="0" max="100" value="60"><output></output></label>
@@ -60,7 +60,7 @@
       </div>
       <details class="group extra" id="extra"><summary>More options</summary>
         <label class="knob">Hidden text<input type="text" name="note" maxlength="120" placeholder="Spelled out in the digits" autocomplete="off"></label>
-        <fieldset class="knob" id="sizes"><legend>Resolution</legend><div class="seg"><i></i><label><input type="radio" name="export" value="video-full" checked>Full</label><label><input type="radio" name="export" value="video-half">Half</label></div></fieldset></details>
+        <div class="knob" id="sizes" role="group" aria-label="Resolution"><span aria-hidden="true">Resolution</span><div class="seg"><i></i><label><input type="radio" name="export" value="video-full" checked>Full</label><label><input type="radio" name="export" value="video-half">Half</label></div></div></details>
       <div class="acts"><button class="get" id="save" type="button"></button><button class="get two" id="stop" type="button" hidden>Cancel</button></div>
     </form>
     <p class="note" id="say" role="status"></p>
@@ -76,7 +76,7 @@
     <p>Tilde is a Mac app, so there's nothing to install on this <span data-device>device</span>. Send yourself the page and open it on your Mac.</p>
     <button class="get" id="send" type="button">Send this page to your Mac</button><p class="note" id="sent" role="status"></p></div>
 
-  <div class="screen" id="screen"><video id="desk" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/last-light.webp" aria-label="A Mac desktop with a moving wallpaper"></video>
+  <div class="screen" id="screen"><img id="under" src="previews/last-light.webp" alt=""><video id="desk" muted loop playsinline disablepictureinpicture disableremoteplayback poster="previews/last-light.webp" aria-label="A Mac desktop with a moving wallpaper"></video>
     <div class="lids" aria-hidden="true"><i></i><i></i></div>
     <div class="mbar" aria-hidden="true"><i></i><b>Finder</b><span>File</span><span>Edit</span><span>View</span><em><svg width="20" height="20" viewBox="3 3 26 26"><path d="M7.8 18.6c1.7-5 5.1-5.6 8.2-2.6s6.5 2.4 8.2-2.6" stroke-width="3.1"/></svg></em><span id="clock">9:41</span></div>
     <div class="pane" role="group" aria-label="Tilde's menu. It works, on the desktop drawn here">

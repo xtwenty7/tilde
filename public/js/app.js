@@ -73,13 +73,17 @@ const hero = new Hero({ names: SCENES.map(s => s.slug), items: [...list.children
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 const maker = new Maker({ go: f => { route(f === "make" ? "#make" : ""); return show(f); }, open: () => now === "make", moving });
 
-/* snap: the fingers let go and the next screen opens. Without the hand, or with everything held still, it opens straight away */
+/* snap: the fingers let go and the next screen opens */
 const arrive = () => {
   try { history.pushState(null, "", "#make"); } catch { } show("make"); scrollTo(0, 0);
   for (const [id, frames, delay] of [["maker", { opacity: [0, 1] }, 460], ["drop", { opacity: [0, 1] }, 560], ["view", { opacity: [0, 1] }, 560], ["room", { opacity: [0, 1] }, 560]]) $(id).animate(frames, { duration: 380, delay, easing: "ease-out", fill: "backwards" });
   lens.parentNode.animate({ borderColor: ["#0000", "#0000", "#ffffff4d"], offset: [0, .7, 1] }, { duration: 1000 });
 };
-const snap = () => { if (!hero.snap(arrive)) location.hash = "make"; };
+/* no snap without motion. Held still, only the button works, and it opens the next screen quietly */
+const snap = () => {
+  if (hero.snap(arrive)) return; try { history.pushState(null, "", "#make"); } catch { } show("make"); scrollTo(0, 0);
+  if (!calm.matches) stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+};
 /* the download starts, and the page moves to what happens next */
 for (const a of document.querySelectorAll(".stage a.get[href$='.dmg']")) a.addEventListener("click", () => setTimeout(() => $("steps").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }), 500));
 if (!isMac) $("own").classList.remove("two");

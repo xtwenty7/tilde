@@ -119,7 +119,7 @@ await it("a real 49-megapixel picture still works", async () => { const p = awai
 await it("nasty names and words stay text", async () => {
   const p = await page("mac"); await p.goto(U + "/#make"); await pick(p, { name: '"><img src=x onerror=alert(document.domain)>.jpg', mimeType: "image/jpeg", buffer: await readFile(fix("gps.jpg")) }, DONE);
   await p.click("#extra summary"); await p.fill("[name=note]", "<img src=x onerror=alert(1)><script>alert(2)</script>"); await size(p, "Half"); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); await wait(p, () => /drop it on the ~/i.test(document.getElementById("say").textContent));
-  assert.equal(d.suggestedFilename(), "img src x onerror alert document domain - Tilde.mp4"); assert.equal(await p.locator("img:not(#peek), script:not([src])").count(), 0); assert.deepEqual(p.bad, []);
+  assert.equal(d.suggestedFilename(), "img src x onerror alert document domain - Tilde.mp4"); assert.equal(await p.locator("img:not(#peek, #under), script:not([src])").count(), 0); assert.deepEqual(p.bad, []);
   const blocked = await p.evaluate(() => { try { document.body.insertAdjacentHTML("beforeend", "<b>x</b>"); return "allowed"; } catch (e) { return e.name; } }); assert.equal(blocked, "TypeError", "the browser itself should refuse HTML from text"); await p.context().close(); return d.suggestedFilename();
 });
 
@@ -207,8 +207,12 @@ await it("the hand snaps its fingers, and the digits land on the next screen's w
   const palm = await p.evaluate(() => { const r = orbit.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * .33]; }); await p.mouse.move(...palm, { steps: 4 }); await wait(p, () => stage.classList.contains("ready")); await p.mouse.move(320, 150); await wait(p, () => !stage.classList.contains("ready")); await p.mouse.click(320, 150); await p.waitForTimeout(400); assert.deepEqual(await at(), ["", false, false]); await p.mouse.click(...palm); await wait(p, () => stage.classList.contains("making")); await p.click("#back"); await home();
   /* going back half-way through is fine */
   await p.click("#own"); await wait(p, () => orbit.classList.contains("fly")); await p.evaluate(() => back.click()); assert.deepEqual(await at(), ["", false, false]); await p.waitForTimeout(500); assert.ok(await p.locator("#own").isVisible());
-  /* held still, or on a computer that asks for less motion, it just opens */
-  await p.click("#motion"); await p.click("#own"); await wait(p, () => stage.classList.contains("making")); assert.ok(!(await at())[2]); assert.deepEqual(p.bad, []); await p.context().close();
+  /* hold everything still half-way through a snap and it still lands */
+  await p.click("#own"); await wait(p, () => orbit.classList.contains("fly")); await p.evaluate(() => motion.click()); await p.waitForTimeout(80); assert.deepEqual(await at(), ["#make", true, true], "it isn't cut off"); await wait(p, () => !orbit.classList.contains("fly")); assert.equal(await p.evaluate(() => orbit.style.length), 0); await p.click("#back"); await home();
+  /* held still, the hand can't be pressed and never snaps. The button is the only way in, and it just opens */
+  await p.mouse.move(...palm, { steps: 4 }); await p.waitForTimeout(500); assert.ok(!await p.evaluate(() => stage.classList.contains("ready"))); await p.mouse.click(...palm); await p.waitForTimeout(500); assert.deepEqual(await at(), ["", false, false], "a hand that isn't moving can't snap");
+  await p.click("#motion"); await p.mouse.move(...palm, { steps: 4 }); await wait(p, () => stage.classList.contains("ready")); await p.evaluate(() => motion.click()); await p.waitForTimeout(200); assert.ok(!await p.evaluate(() => stage.classList.contains("ready")), "it lets go of the pointer when everything stops");
+  await p.click("#own"); await wait(p, () => stage.classList.contains("making")); assert.ok(!(await at())[2]); assert.deepEqual(p.bad, []); await p.context().close();
   const q = await page("mac", { reducedMotion: "reduce" }); await q.goto(U); await q.waitForTimeout(400); await q.click("#own"); await wait(q, () => stage.classList.contains("making")); assert.ok(!await q.evaluate(() => orbit.classList.contains("fly"))); assert.deepEqual(q.bad, []); await q.context().close();
 });
 
