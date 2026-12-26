@@ -241,6 +241,7 @@ enum Store {
 // MARK: - The wall: one window per screen, under the icons, with a pair of eyelids
 
 final class Wall: NSWindow {
+    static let solid: CGFloat = 0.995                                                // all the way can leave trails when you swipe back from a full screen app
     private let room = CALayer(), upper = CAShapeLayer(), lower = CAShapeLayer()
     private var player: AVQueuePlayer?, loop: AVPlayerLooper?, picture: AVPlayerLayer?, before: AVPlayerLayer?
 
@@ -254,7 +255,7 @@ final class Wall: NSWindow {
         canHide = false
         animationBehavior = .none
         isOpaque = false                                                    // see-through until there's a picture, so the lids close over your old one
-        alphaValue = 0.995                                                  // a solid one can leave trails when you swipe back from a full screen app
+        alphaValue = Wall.solid
         backgroundColor = .clear
         let view = NSView(frame: NSRect(origin: .zero, size: place.frame.size))
         view.layer = room
@@ -351,7 +352,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     private let memory = UserDefaults.standard, still = Still(), lock = Lock()
     private var walls: [Wall] = []
     private var film: URL?
-    private var job: Task<Void, Never>?, caution: Task<Void, Never>?
+    private var job: Task<Void, Never>?, caution: Task<Void, Never>?, changing: Task<Void, Never>?
     private var asleep = false, fell = false
     private var outside: Any?
     private var closed = Date.distantPast
@@ -382,6 +383,12 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         }
         let here = NotificationCenter.default, system = NSWorkspace.shared.notificationCenter
         here.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        /* that one comes once a screen has changed. This one comes just before, which leaves time to get out of the way */
+        CGDisplayRegisterReconfigurationCallback({ _, what, me in
+            guard what.contains(.beginConfigurationFlag), let me else { return }
+            let tilde = Unmanaged<Tilde>.fromOpaque(me).takeUnretainedValue()
+            if Thread.isMainThread { MainActor.assumeIsolated { tilde.screensWillChange() } } else { Task { @MainActor in tilde.screensWillChange() } }
+        }, Unmanaged.passUnretained(self).toOpaque())
         here.addObserver(self, selector: #selector(settle), name: NSWindow.didChangeOcclusionStateNotification, object: nil)
         here.addObserver(self, selector: #selector(powerChanged), name: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil)
         system.addObserver(self, selector: #selector(arrived), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
@@ -490,17 +497,29 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     /// One wall per screen. Does nothing if they already match.
     private func fit() {
         let screens = NSScreen.screens
-        if walls.map({ $0.frame }) == screens.map({ $0.frame }) { return }
+        if walls.map({ $0.frame }) == screens.map({ $0.frame }) { walls.forEach { $0.alphaValue = Wall.solid }; return }
         walls.forEach { $0.takeDown() }
         walls = screens.map { screen in let wall = Wall(on: screen); wall.orderFrontRegardless(); return wall }
     }
     @objc private func arrived() { Task { @MainActor in await self.still.arrived() } }
+    /// A wallpaper cut for the old screen would show as a copy in the wrong place, and at the wrong size, until it's cut again. So it's out of sight before the change.
+    /// What you see meanwhile is macOS's own still, which is the same picture.
+    private func screensWillChange() {
+        lock.drop("a screen is about to change. down")
+        walls.forEach { $0.alphaValue = 0 }
+        changing?.cancel()
+        changing = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)                // a slow monitor needs a while
+            if !Task.isCancelled { self.screensChanged() }                   // in case nothing changed after all, and macOS never says so
+        }
+    }
     @objc private func screensChanged() {
-        if Lock.locked, !lock.fits { lock.drop("a screen changed. down"); locked() }   // first of all: nothing cut for the old screen may lie over the password on the new one
+        if Lock.locked, !lock.fits { lock.drop("a screen changed. down"); light(after: 1.5) }   // first of all: nothing cut for the old screen may lie over the password on the new one
         arrived()
-        guard let film, walls.map({ $0.frame }) != NSScreen.screens.map({ $0.frame }) else { return }
+        let same = walls.map { $0.frame } == NSScreen.screens.map { $0.frame }
+        guard same || film != nil else { return }                            // nothing's up. The next one cuts its own
         fit()
-        walls.forEach { $0.play(film) }
+        if !same, let film { walls.forEach { $0.play(film) } }
         settle()
     }
 
@@ -515,10 +534,11 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     @objc private func woke() { asleep = false; settle(); lock.move(true) }
 
     /// Locked. The same rules as on the desktop: nothing moves if you're holding still, saving the battery, or have asked macOS for less motion.
-    @objc private func locked() {
+    @objc private func locked() { light(after: 0.5) }
+    private func light(after rest: Double) {
         guard locks, let film, !held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         memory.set(true, forKey: "locking")                                  // if this brings tilde down, it should know next time
-        lock.show(film)
+        lock.show(film, after: rest)
         caution?.cancel()                                                    // the last one mustn't clear the note this one has just made
         caution = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_000_000_000)

@@ -1,6 +1,8 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.5.3:** a fix for the lock screen. if a monitor came or went while your mac was locked, the moving wallpaper could end up over the password box. now it gets out of the way and starts again.
+**new in 1.5.4:** when your screen changes size, or a monitor comes or goes, the wallpaper steps out of sight first. no more wrong-sized copy popping up for a moment.
+
+**1.5.3:** a fix for the lock screen. if a monitor came or went while your mac was locked, the moving wallpaper could end up over the password box. now it gets out of the way and starts again.
 
 **1.5:** your wallpaper can keep moving on the lock screen. it's off until you switch on "alive on the lock screen" in the menu. it never covers the clock or the place where you type your password. macos 14 to 26 only: apple closed the door in 27, so there you keep the still.
 

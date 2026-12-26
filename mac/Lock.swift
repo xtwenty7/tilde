@@ -78,6 +78,12 @@ private final class Pane: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     var ready: Bool { picture.isReadyForDisplay }
+    /// Its size and place, in macOS's words and not ours. For the notes.
+    var whereabouts: String {
+        let facts = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(windowNumber)) as? [[String: Any]])?.first
+        guard let box = facts?[kCGWindowBounds as String] as? NSDictionary, let at = CGRect(dictionaryRepresentation: box as CFDictionary) else { return "nowhere" }
+        return "\(Int(at.width))x\(Int(at.height)) at \(Int(at.minX)),\(Int(at.minY))"
+    }
     func move(_ on: Bool) { on ? player.play() : player.pause() }
     func appear() {
         NSAnimationContext.runAnimationGroup { context in
@@ -100,7 +106,8 @@ final class Lock {
     /// Finds the calls while you're there, not in the middle of locking. False if they've gone.
     func prepare() -> Bool { sky != nil }
 
-    func show(_ film: URL) {
+    /// `rest` is how long macOS gets to put its own still up first.
+    func show(_ film: URL, after rest: Double) {
         drop()
         guard let sky else { return }
         busy = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "a wallpaper on the lock screen")
@@ -110,11 +117,11 @@ final class Lock {
         note("cut for \(panes.map { "\(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " and ")), macOS said \(said)")
         watch = Task { [weak self] in
             for _ in 0..<80 { if self?.panes.allSatisfy({ $0.ready }) != false { break }; try? await Task.sleep(nanoseconds: 25_000_000) }
-            try? await Task.sleep(nanoseconds: 500_000_000)                  // let macOS finish putting its own still up
+            try? await Task.sleep(nanoseconds: UInt64(rest * 1_000_000_000))
             if Task.isCancelled { return }
             guard let self else { return }
             guard Lock.locked, self.fits else { self.drop(Lock.locked ? "a screen changed before it showed. down" : "it wasn't locked after all. down"); return }
-            self.note("moving, ready: \(self.panes.map { $0.ready })")
+            self.note("moving, ready: \(self.panes.map { $0.ready }). macOS has it as \(self.panes.map { $0.whereabouts }.joined(separator: " and "))")
             self.panes.forEach { $0.move(self.awake); $0.appear() }
             /* macOS says when you've unlocked, and when a screen comes or goes. If that word ever goes missing, this notices by itself */
             while !Task.isCancelled {
