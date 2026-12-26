@@ -2,7 +2,7 @@
 
 Who might attack Tilde, how, what stops them, and what's still open.
 
-Last reviewed 25 December 2026, for version 1.5.5 of the Mac app. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
+Last reviewed 25 December 2026, for version 1.6 of the Mac app. [ARCHITECTURE.md](ARCHITECTURE.md) explains how each defence works, and [evidence](evidence) holds the test results.
 
 ## 1. What there is, and where the boundaries are
 
@@ -25,7 +25,7 @@ Last reviewed 25 December 2026, for version 1.5.5 of the Mac app. [ARCHITECTURE.
 
 ### The eight scenes
 
-Tree Run, Slow Ride, Deep Pulse, Fully Charged, Rich Soil, Look Closer, Last Light and No Stops. They changed with version 1.1, and Slow Ride and Deep Pulse were redrawn for 1.2. Each has a folder in [mac/shelf](mac/shelf), and [list.json](mac/shelf/list.json) holds the SHA-256 of every wallpaper. Until 24 December 2026 the site offered them as separate files. Those addresses now answer 404.
+Tree Run, Slow Ride, Deep Pulse, Fully Charged, Rich Soil, Look Closer, Last Light and No Stops. They changed with version 1.1, Slow Ride and Deep Pulse were redrawn for 1.2, and Tree Run got a new passenger in 1.6. Each has a folder in [mac/shelf](mac/shelf), and [list.json](mac/shelf/list.json) holds the SHA-256 of every wallpaper. Until 24 December 2026 the site offered them as separate files. Those addresses now answer 404.
 
 ## 2. What's worth protecting
 

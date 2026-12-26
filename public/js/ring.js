@@ -267,8 +267,12 @@ export function pose({ aspect, turn, sway = 0, nod = 0, zoom = .57, shift = [0, 
 function monuments() {
   const v = [], x = [], parts = [], Y = TALL, lean = y => 1 - .20 * (y + Y) / (2 * Y);
   /* the outline runs anticlockwise. Thicker at the bottom than the top, like a wall that has to last */
-  const block = (kind, line, deep, B = .035) => {
-    const at = (p, z) => [p[0], p[1], z * deep * lean(p[1])], n = line.length, face = pts => { const o = unit(cross(sub(pts[1], pts[0]), sub(pts.at(-1), pts[0]))), i0 = v.length / 7; for (const p of pts) v.push(...p, ...o, kind); for (let i = 1; i + 1 < pts.length; i++) x.push(i0, i0 + i, i0 + i + 1); };
+  const soften = (line, r) => line.flatMap((p, i) => {      /* the top corners are worn round, like something wind and hands have been at for a long time */
+    if (p[1] < 0) return [p]; const n = line.length, way = q => unit([q[0] - p[0], q[1] - p[1]]), far_ = q => Math.hypot(q[0] - p[0], q[1] - p[1]), a = line[(i + n - 1) % n], b = line[(i + 1) % n], k = Math.min(r, far_(a) * .42, far_(b) * .42), A = way(a), Z = way(b);
+    return [0, .25, .5, .75, 1].map(t => [0, 1].map(c => p[c] + k * ((1 - t) ** 2 * A[c] + t * t * Z[c])));
+  });
+  const block = (kind, hard, deep, B = .035) => {
+    const line = soften(hard, .20), at = (p, z) => [p[0], p[1], z * deep * lean(p[1])], n = line.length, face = pts => { const o = unit(cross(sub(pts[1], pts[0]), sub(pts.at(-1), pts[0]))), i0 = v.length / 7; for (const p of pts) v.push(...p, ...o, kind); for (let i = 1; i + 1 < pts.length; i++) x.push(i0, i0 + i, i0 + i + 1); };
     const small = line.map((p, i) => { const a = line[(i + n - 1) % n], b = line[(i + 1) % n], e = (s, t) => { const d = [t[0] - s[0], t[1] - s[1]], l = Math.hypot(...d); return [-d[1] / l, d[0] / l]; }, m = e(a, p), k = e(p, b), c = 1 + m[0] * k[0] + m[1] * k[1]; return [p[0] + (m[0] + k[0]) * B / c, p[1] + (m[1] + k[1]) * B / c]; }), z = 1 - B / deep;
     face(small.map(p => at(p, 1))); face([...small].reverse().map(p => at(p, -1)));
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; face([at(line[i], z), at(line[j], z), at(small[j], 1), at(small[i], 1)]); face([at(line[i], -z), at(line[j], -z), at(line[j], z), at(line[i], z)]); face([at(small[i], -1), at(small[j], -1), at(line[j], -z), at(line[i], -z)]); }

@@ -4,7 +4,7 @@
  */
 const row = ([slug, name, blurb, seconds, lens, alt]) => Object.freeze({ slug, name, blurb, seconds, lens: Object.freeze(lens), alt });
 export const SCENES = Object.freeze([
-  ["tree-run", "Tree Run", "Nobody's driving. He's in the back, the tree's on the roof, and the exhaust is laying eggs.", 12, [.43, .55, .84], "A car with nobody at the wheel carries a man in the back and a Christmas tree on the roof, and eggs pop out of its exhaust and hatch"],
+  ["tree-run", "Tree Run", "Nobody's driving. The chicken's in the back, the tree's on the roof, and the exhaust is laying eggs.", 12, [.43, .55, .84], "A car with nobody at the wheel carries a chicken in the back, belted in and watching the road, and a Christmas tree on the roof. Eggs pop out of its exhaust and hatch"],
   ["slow-ride", "Slow Ride", "A woman and her horse, crossing an open field by moonlight. The wind gets everywhere first.", 15, [.555, .53, .78], "A woman in a cowboy hat rides a walking horse through windy grass under the moon, drawn in ones and zeros"],
   ["deep-pulse", "Deep Pulse", "A jellyfish in very dark water. Every beat sends a light down her threads and leaves a ring behind her.", 16, [.52, .47, .84], "A glowing jellyfish swims through dark water, trailing threads and rings of light, drawn in ones and zeros"],
   ["fully-charged", "Fully Charged", "Fire stands him up straight, and a phone folds him down again. Everyone who walks past goes through all of it.", 16, [.5, .53, .80], "Figures walk past in a line, turning from ape to man and filling with light, until the phone in their hand drains them back again"],

@@ -585,8 +585,8 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         look = nil
         login = SMAppService.mainApp.status == .enabled
         resting = ProcessInfo.processInfo.isLowPowerModeEnabled
-        let size = panel.frame.size, edge = screen.frame
-        panel.setFrameOrigin(NSPoint(x: min(max(home.frame.midX - size.width / 2, edge.minX + 8), edge.maxX - size.width - 8), y: home.frame.minY - size.height - 6))
+        let size = panel.frame.size, edge = screen.frame, air = Look.air                    // the window is bigger than the pane you see, by that much
+        panel.setFrameOrigin(NSPoint(x: min(max(home.frame.midX - size.width / 2, edge.minX + 8 - air.leading), edge.maxX - size.width - 8 + air.trailing), y: home.frame.minY - size.height - 6 + air.top))
         panel.orderFrontRegardless()
         panel.makeKey()
         item.button?.highlight(true)
@@ -613,7 +613,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false                                              // the menu draws its own, round one
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.leave = { [weak self] in self?.closeMenu() }
@@ -662,6 +662,14 @@ final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { leave?() }               // the esc key
     override func resignKey() { super.resignKey(); leave?() }
+    /// A click on the shadow is a click outside the menu.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown {
+            let air = Look.air, p = event.locationInWindow
+            if p.x < air.leading || p.x > frame.width - air.trailing || p.y < air.bottom || p.y > frame.height - air.top { leave?(); return }
+        }
+        super.sendEvent(event)
+    }
 }
 /// The first click counts, even when another app is in front.
 final class Host: NSHostingView<MenuView> { override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true } }

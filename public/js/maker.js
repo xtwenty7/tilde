@@ -14,7 +14,7 @@ const FIRST_STILL = "Any photo turns into digits. Adjust it until you like it, t
 export function Maker({ go, open, moving }) {
   const stage = $("stage"), panel = $("maker"), cv = $("cv"), knobs = $("knobs"), saveBtn = $("save"), stop = $("stop"), drop = $("drop"), remove = $("remove"), file = $("file"), tell = $("tell"), note = $("say"), view = $("view"), wbar = $("wbar"), wname = $("wname"), title = $("mtitle"), room = $("room"), framing = $("framing"), hint = $("hint"), reframe = $("reframe"), develop = $("develop"), keep = $("keep");
   if (!isMac) $("sizes").remove(); if (navigator.maxTouchPoints > 1) { $("droptitle").textContent = "Choose a picture"; $("dropsub").textContent = "Tap to open your photos"; }
-  const say = (...t) => fill(note, ...t);
+  const say = (...t) => { note.classList.remove("bad"); fill(note, ...t); }, oops = t => { fill(note, el("span", {}, t)); note.classList.add("bad"); };
   const o = { zoom: 1.002, x: .5, y: .5, rows: 150, light: 0, depth: 1, letters: false, motion: "rain", colour: false, note: "" };
   let lab, bits, pic, photo, box, aim = false, name = "", halt = null, taking = false, dirty = true, last = -1, going = 0, size = [3456, 2234];
 
@@ -46,9 +46,9 @@ export function Maker({ go, open, moving }) {
 
   /* load the drawing engine the first time it's needed */
   const wake = async () => {
-    try { lab ??= await import("./bits.js"); await lab.ready(); } catch (e) { console.warn(e); report("engine_load_failed"); lab = undefined; say("That part of the page didn't load. Check your connection and try again."); return false; }
+    try { lab ??= await import("./bits.js"); await lab.ready(); } catch (e) { console.warn(e); report("engine_load_failed"); lab = undefined; oops("That part of the page didn't load. Check your connection and try again."); return false; }
     try { size = isMac ? lab.screenSize() : lab.stillSize(); bits ??= new lab.Bits(cv); return true; }
-    catch (e) { console.warn(e); report("webgl_unavailable"); say("This browser can't draw this. Try it in Chrome or Safari on your Mac."); return false; }
+    catch (e) { console.warn(e); report("webgl_unavailable"); oops("This browser can't draw this. Try it in Chrome or Safari on your Mac."); return false; }
   };
   this.start = async () => {
     face(); if (!note.hasChildNodes()) say(PRIVACY);
@@ -69,7 +69,7 @@ export function Maker({ go, open, moving }) {
       if (!open()) await go("make"); say("Checking your picture…");
       const found = await inspect(f); img = await decode(f, found); if (!bits && !await wake()) return;
       photo = lay(img, size[0] / size[1]); pic = box = undefined; name = safeName(f.name); aim = true; face(); say(PRIVACY); crop.open(photo, size[0] / size[1]);
-    } catch (e) { const code = e instanceof Rejected ? e.code : "decode_failed"; report(code); say(REASONS[code]); }
+    } catch (e) { const code = e instanceof Rejected ? e.code : "decode_failed"; report(code); oops(REASONS[code]); }
     finally { img?.removeAttribute("src"); file.value = ""; taking = false; }
   };
   file.onchange = () => take(file.files[0]);
@@ -79,7 +79,7 @@ export function Maker({ go, open, moving }) {
     try {
       say("Reading the light in your picture…"); develop.disabled = true; await new Promise(r => setTimeout(r, 40)); if (!bits && !await wake()) return;
       const part = crop.cut(); pic = lab.read(part, part.width, part.height); box = crop.box(); crop.close(); aim = false; bits.picture(pic); face(); turn(); say(PRIVACY); this.fit();
-    } catch (e) { console.warn(e); report("decode_failed"); say(REASONS.decode_failed); } finally { taking = develop.disabled = false; }
+    } catch (e) { console.warn(e); report("decode_failed"); oops(REASONS.decode_failed); } finally { taking = develop.disabled = false; }
   };
   const crop = new Crop({ done: accept }); develop.onclick = accept;
   reframe.onclick = () => { if (halt || !photo) return; aim = true; face(); crop.open(photo, size[0] / size[1], box); $("frame").focus({ preventScroll: true }); };
@@ -107,18 +107,18 @@ export function Maker({ go, open, moving }) {
     remove.hidden = true; stop.hidden = false; saveBtn.classList.add("busy"); progress(0);
     try {
       const pass = await authorize(out(), size);                       // the one gate. See exports.js
-      if (!pass.ok) { say(pass.reason === "locked" ? "That size isn't free. Try another one." : "That size isn't available."); return; }
+      if (!pass.ok) { oops(pass.reason === "locked" ? "That size isn't free. Try another one." : "That size isn't available."); return; }
       let blob, title;
       if (pass.kind === "still") { say("Drawing your picture…"); blob = await lab.still(pic, { ...o }, pass.width, pass.height, Math.max(0, last) / lab.FRAMES); title = `${name} - Tilde.png`; }
       else {
         say("Keep this page open while it draws every frame."); const c = await lab.plan(pass.width, pass.height);
-        if (!c) { report("encoder_unavailable"); say("This browser can't save video. Open this page in Chrome or Safari on your Mac."); return; }
+        if (!c) { report("encoder_unavailable"); oops("This browser can't save video. Open this page in Chrome or Safari on your Mac."); return; }
         blob = await lab.save(pic, { ...o }, c, { progress, signal }); title = `${name} - Tilde.mp4`;
       }
       const how = await hand(blob, title, { share: !isMac && navigator.maxTouchPoints > 1 });
       if (how === "closed") say(PRIVACY); else if (isMac) say("It's in your downloads. Drop it on the ~ to hang it. ", el("a", { className: "link", href: "#how" }, "No ~ yet?")); else say(how === "shared" ? "Saved it? Set it from your wallpaper settings." : "It's in your downloads. Set it from your wallpaper settings.");
     } catch (e) {
-      if (e?.name === "AbortError") say(PRIVACY); else { console.warn(e); report("export_failed"); say("That didn't save. Try again, or make the digits bigger."); }
+      if (e?.name === "AbortError") say(PRIVACY); else { console.warn(e); report("export_failed"); oops("That didn't save. Try again, or make the digits bigger."); }
     } finally { halt = null; saveBtn.classList.remove("busy"); stop.hidden = true; face(); dirty = true; this.tick(); }
   };
   stop.onclick = () => halt?.abort();

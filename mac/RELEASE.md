@@ -1,6 +1,8 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.5.5:** the lock screen wallpaper keeps out of the way of your screen saver. before, it was drawn on top of it.
+**new in 1.6:** the menu is made of glass now. your wall shows through it, everything you can press is a real button, and on macos 26 it's apple's own liquid glass. and there's a chicken in the back of tree run.
+
+**1.5.5:** the lock screen wallpaper keeps out of the way of your screen saver. before, it was drawn on top of it.
 
 **1.5.4:** when your screen changes size, or a monitor comes or goes, the wallpaper steps out of sight first. no more wrong-sized copy popping up for a moment.
 

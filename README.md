@@ -65,7 +65,7 @@ Every save already goes through one function, `authorize` in `public/js/exports.
 ## What's here
 
 ```
-mac/             the Mac app: two Swift files, the eight wallpapers, and the script that builds it
+mac/             the Mac app: four Swift files, the eight wallpapers, and the script that builds it
 .github/         builds and signs a release of the app when a version is tagged
 public/          everything visitors can fetch
   _headers       security headers, applied by Cloudflare
@@ -77,6 +77,7 @@ public/          everything visitors can fetch
   js/crop.js     the crop frame, always the shape of the visitor's screen
   js/maker.js    "Snap your own"
   js/setup.js    the app's menu, working on a desktop drawn on the page
+  js/glass.js    bends what's behind a glass button at its edge, where the browser can
   js/exports.js  the one gate for exports
   js/report.js   sends one word when something fails
   js/bits.js     built from engine/

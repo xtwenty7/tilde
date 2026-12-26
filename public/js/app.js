@@ -5,6 +5,7 @@ import { SCENES, HOME, find } from "./scenes.js";
 import { Maker } from "./maker.js";
 import { setup, desk } from "./setup.js";
 import { Hero } from "./hero.js";
+import { glass } from "./glass.js";
 
 const stage = $("stage"), plate = $("plate"), still = $("still"), film = $("film"), sharp = $("sharp"), grand = $("grand"), lens = $("lens"), picks = $("picks"), list = $("list"), motion = $("motion"), shut = $("alone");
 document.documentElement.classList.toggle("other", !isMac); document.documentElement.classList.toggle("touch", matchMedia("(hover:none)").matches);
@@ -126,7 +127,7 @@ const settle = () => { stage.classList.toggle("still", !moving()); play(); maker
 onAwake(settle);
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(stage);
 new ResizeObserver(() => { if (now) { frame(); hero.fit(); } }).observe(lens.parentNode);
-hero.start();
+hero.start(); glass();
 
 setup({ clip: f => clip(best(f), true), still: f => `previews/${wide ? "big-" : ""}${f}.webp`, calm: () => paused || !awake() });
 const go = () => { const h = location.hash.slice(1); if (!h || h === "make" || find(h)) { held = !!find(h); show(h); if (held) desk.scene(find(h)); } };

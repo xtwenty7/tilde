@@ -32,3 +32,9 @@ test("ready, the middle finger is out by the thumb. Snapped, it's down in the pa
 test("a snap squeezes, lets go in a blink, and always arrives", () => {
   assert.deepEqual([snapping(0).press, snapping(0).snap, snapping(0).wave, snapping(0).flash], [0, 0, 0, 0]); assert.equal(snapping(.17).snap, 0); assert.ok(snapping(.17).press === 1); assert.ok(snapping(.23).snap >= .99, "the finger lands within a sixteenth of a second"); assert.equal(snapping(.9).wave, 1); assert.ok(Math.abs(snapping(3).snap - 1) < 1e-3); for (let t = 0, w = 0; t < 2; t += .01) { const s = snapping(t); assert.ok(s.wave >= w && s.snap < 1.2); w = s.wave; }
 });
+test("glass is flat in the middle, bends inwards at the rim, and the two sides match", async () => {
+  const { bend } = await import("../public/js/glass.js"), w = 120, h = 44, m = bend(w, h, 22, 18), at = (x, y) => [m[(y * w + x) * 4] - 127.5, m[(y * w + x) * 4 + 1] - 127.5];
+  assert.equal(m.length, w * h * 4); for (const v of at(60, 22)) assert.ok(Math.abs(v) <= 1.5, "nothing moves in the middle");
+  assert.ok(at(1, 22)[0] > 40 && at(w - 2, 22)[0] < -40, "the left edge shows what's to its right, and the right edge what's to its left"); assert.ok(at(60, 0)[1] > 40 && at(60, h - 1)[1] < -40);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = at(x, y), b = at(w - 1 - x, h - 1 - y); assert.ok(Math.abs(a[0] + b[0]) <= 1.01 && Math.abs(a[1] + b[1]) <= 1.01); }
+});
