@@ -22,7 +22,7 @@
 ## Not tested yet
 
 - [x] The three new bad videos, on a real Mac. All thirteen behaved: [the results](2026-12-25-bad-videos-1.4.txt)
-- [ ] A real crash, to see the copy thrown away
+- [x] A real crash, to see the copy thrown away. It was: [test 6](../tests/BY_HAND.md)
 
 ---
 

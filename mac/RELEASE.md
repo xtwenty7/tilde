@@ -1,6 +1,8 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.5.4:** when your screen changes size, or a monitor comes or goes, the wallpaper steps out of sight first. no more wrong-sized copy popping up for a moment.
+**new in 1.5.5:** the lock screen wallpaper keeps out of the way of your screen saver. before, it was drawn on top of it.
+
+**1.5.4:** when your screen changes size, or a monitor comes or goes, the wallpaper steps out of sight first. no more wrong-sized copy popping up for a moment.
 
 **1.5.3:** a fix for the lock screen. if a monitor came or went while your mac was locked, the moving wallpaper could end up over the password box. now it gets out of the way and starts again.
 

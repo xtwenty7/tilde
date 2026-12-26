@@ -28,22 +28,20 @@ def pick(now, modes):
     return None
 
 
-def main():
-    if sys.platform != "darwin":
-        sys.exit("This one needs a Mac.")
+ptr, u32, size = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_size_t
+
+
+def apple():
     where = "/System/Library/Frameworks/{0}.framework/{0}"
-    cg, cf = ctypes.CDLL(where.format("CoreGraphics")), ctypes.CDLL(where.format("CoreFoundation"))
-    ptr, u32, size = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_size_t
+    return ctypes.CDLL(where.format("CoreGraphics")), ctypes.CDLL(where.format("CoreFoundation"))
 
-    def call(lib, name, gives, *takes):
-        f = getattr(lib, name); f.restype, f.argtypes = gives, list(takes); return f
 
-    screen = call(cg, "CGMainDisplayID", u32)()
-    mode_now = call(cg, "CGDisplayCopyDisplayMode", ptr, u32)(screen)
-    wide, tall = call(cg, "CGDisplayModeGetWidth", size, ptr), call(cg, "CGDisplayModeGetHeight", size, ptr)
-    dots = call(cg, "CGDisplayModeGetPixelWidth", size, ptr)
-    usable = call(cg, "CGDisplayModeIsUsableForDesktopGUI", ctypes.c_bool, ptr)
-    change = call(cg, "CGDisplaySetDisplayMode", ctypes.c_int32, u32, ptr, ptr)
+def call(lib, name, gives, *takes):
+    f = getattr(lib, name); f.restype, f.argtypes = gives, list(takes); return f
+
+
+def lock_check(cg, cf):
+    """Gives back a function that says whether the Mac is locked right now."""
     session = call(cg, "CGSessionCopyCurrentDictionary", ptr)
     word = call(cf, "CFStringCreateWithCString", ptr, ptr, ctypes.c_char_p, u32)(None, b"CGSSessionScreenIsLocked", 0x08000100)
     look, true, let_go = call(cf, "CFDictionaryGetValue", ptr, ptr, ptr), call(cf, "CFBooleanGetValue", ctypes.c_bool, ptr), call(cf, "CFRelease", None, ptr)
@@ -53,6 +51,20 @@ def main():
         if not facts:
             return False
         found = look(facts, word); answer = bool(found and true(found)); let_go(facts); return answer
+    return locked
+
+
+def main():
+    if sys.platform != "darwin":
+        sys.exit("This one needs a Mac.")
+    cg, cf = apple()
+    screen = call(cg, "CGMainDisplayID", u32)()
+    mode_now = call(cg, "CGDisplayCopyDisplayMode", ptr, u32)(screen)
+    wide, tall = call(cg, "CGDisplayModeGetWidth", size, ptr), call(cg, "CGDisplayModeGetHeight", size, ptr)
+    dots = call(cg, "CGDisplayModeGetPixelWidth", size, ptr)
+    usable = call(cg, "CGDisplayModeIsUsableForDesktopGUI", ctypes.c_bool, ptr)
+    change = call(cg, "CGDisplaySetDisplayMode", ctypes.c_int32, u32, ptr, ptr)
+    locked = lock_check(cg, cf)
 
     # macOS leaves the scaled sizes out unless you ask, and on a MacBook those are the ones in the Displays settings
     key, yes = ptr.in_dll(cg, "kCGDisplayShowDuplicateLowResolutionModes"), ptr.in_dll(cf, "kCFBooleanTrue")

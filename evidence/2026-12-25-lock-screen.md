@@ -78,6 +78,38 @@ The film shows the owner's screen, so it isn't published. It has 24 pictures a s
 
 **Still to try:** a real monitor pulled out while the Mac is locked. This test changes the size of one screen, which tilde treats the same way, but it isn't the same thing.
 
+## Found: the wallpaper on top of the screen saver
+
+**In:** 1.5 to 1.5.4. **Fixed in:** 1.5.5. **How bad:** low.
+
+Found by the owner, by hand, with a photograph: Apple's lake with tilde's eye drawn over it, and see-through gaps where the clock and the password box would have been. macOS counts a Mac with its screen saver on as locked, so tilde took one for the lock screen. Nothing was hidden that mattered, nothing leaked, and nobody could have got in.
+
+**What changed:** macOS also says when a screen saver starts and stops. tilde now leaves when one starts, stays away while it runs, and comes back if the lock screen follows.
+
+### Tried on a real Mac
+
+By the owner, the same day and on the same Mac, with `tests/saver.py`:
+
+```
+16:41:42  screen saver on
+16:41:43  locked
+16:41:43  windows on top: loginwindow (2001), loginwindow (2004)
+16:42:01  windows on top: loginwindow (2004)
+16:42:02  unlocked
+
+What tilde wrote down:
+  16:41:43  macOS says: a screen saver
+  16:42:01  macOS says: no more screen saver
+  16:42:01  cut for 1728x1117, macOS said [0]
+  16:42:01  unlocked. down
+```
+
+tilde put nothing up while the screen saver ran. It started to come back once it was over, but the Mac was unlocked within the same second, so nobody has seen that part yet.
+
+**And a check that couldn't have worked.** The version tried here had a backup: it looked for a window belonging to a screen saver, in case macOS forgot to say one had started. The list above shows that on macOS 26 a screen saver's window belongs to `loginwindow`. The backup was looking for a name that never comes up. It's been taken out, because a check that can't fire is worse than none: it looks like protection.
+
+Looking for `loginwindow` instead would have been worse still. Later that day, with the lid test, the same two windows were there on an ordinary lock screen. The check would have fired every time, and switched the feature off for everyone.
+
 ## Found: a release that never came out
 
 Version 1.5.2 was tagged, and GitHub's machine stopped while making the disk image. That step fails now and then on GitHub's Macs, and the script gave up on the first try without saying why. People kept getting 1.5. It now tries five times, and says out loud what stopped it.

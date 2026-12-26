@@ -136,11 +136,11 @@ final class Lock {
     func move(_ on: Bool) { awake = on; panes.forEach { $0.move(on) } }
     /// What happened the last few times, for `Tilde --desktops`. You can't watch the menu while the screen is locked. Times only, no dates, and it stays in tilde's own settings.
     static var notes: [String] { UserDefaults.standard.stringArray(forKey: "lock notes") ?? [] }
-    private func note(_ what: String) {
+    func note(_ what: String) {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.dateFormat = "HH:mm:ss"
-        UserDefaults.standard.set(Array((Lock.notes + ["\(clock.string(from: Date()))  \(what)"]).suffix(16)), forKey: "lock notes")
+        UserDefaults.standard.set(Array((Lock.notes + ["\(clock.string(from: Date()))  \(what)"]).suffix(24)), forKey: "lock notes")
         UserDefaults.standard.removeObject(forKey: "lock note")              // 1.5 kept them in one line
     }
     /// Down it comes. `why` is for the notes.

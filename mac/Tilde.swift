@@ -353,7 +353,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     private var walls: [Wall] = []
     private var film: URL?
     private var job: Task<Void, Never>?, caution: Task<Void, Never>?, changing: Task<Void, Never>?
-    private var asleep = false, fell = false
+    private var asleep = false, fell = false, saving = false
     private var outside: Any?
     private var closed = Date.distantPast
     private lazy var panel: Panel = makePanel()
@@ -399,7 +399,9 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         system.addObserver(self, selector: #selector(steppedOut), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
         system.addObserver(self, selector: #selector(steppedIn), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         /* macOS tells everyone when the screen is locked. Straight away, please: otherwise it waits until tilde is the app in front, which is never */
-        for (name, what) in [("com.apple.screenIsLocked", #selector(locked)), ("com.apple.screenIsUnlocked", #selector(unlocked))] {
+        /* a screen saver counts as locked, so without the last two the wallpaper would lie on top of it */
+        for (name, what) in [("com.apple.screenIsLocked", #selector(locked)), ("com.apple.screenIsUnlocked", #selector(unlocked)),
+                             ("com.apple.screensaver.didstart", #selector(saverStarted)), ("com.apple.screensaver.didstop", #selector(saverStopped))] {
             DistributedNotificationCenter.default().addObserver(self, selector: what, name: Notification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
         }
         if locks, !lock.prepare() { locks = false }
@@ -536,7 +538,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     /// Locked. The same rules as on the desktop: nothing moves if you're holding still, saving the battery, or have asked macOS for less motion.
     @objc private func locked() { light(after: 0.5) }
     private func light(after rest: Double) {
-        guard locks, let film, !held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard locks, !saving, let film, !held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         memory.set(true, forKey: "locking")                                  // if this brings tilde down, it should know next time
         lock.show(film, after: rest)
         caution?.cancel()                                                    // the last one mustn't clear the note this one has just made
@@ -546,7 +548,17 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         }
     }
     @objc private func unlocked() { over("unlocked. down") }
-    private func over(_ why: String) { lock.drop(why); caution?.cancel(); memory.removeObject(forKey: "locking") }
+    @objc private func saverStarted() {
+        saving = true
+        lock.drop("the screen saver started. down")
+        if locks { lock.note("macOS says: a screen saver") }
+    }
+    @objc private func saverStopped() {
+        saving = false
+        if locks { lock.note("macOS says: no more screen saver") }
+        if Lock.locked { locked() }
+    }
+    private func over(_ why: String) { saving = false; lock.drop(why); caution?.cancel(); memory.removeObject(forKey: "locking") }
     @objc private func steppedOut() { over("someone else's turn. down") }
     @objc private func steppedIn() { if Lock.locked { locked() } }
     func onLock(_ on: Bool) {

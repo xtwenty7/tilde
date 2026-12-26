@@ -92,7 +92,7 @@ Four Swift files, no libraries. It draws a window behind the desktop icons and p
 - It never covers the clock, the menu bar or the place where you type your password. Those parts are see-through, and `Tilde --check` tests that on six sizes of screen at every build.
 - Its window can't be clicked or typed into, and the code has nothing in it that listens to keys. `npm test` fails if that changes.
 - Those see-through parts are cut for one size of screen. macOS says so just before a screen changes, so everything comes down first, and is cut again once the new screen has settled.
-- It goes when macOS says you've unlocked, or when someone else signs in. It also checks for itself every second and a half, in case that word never comes.
+- It goes when macOS says you've unlocked, when a screen saver starts, or when someone else signs in. It also checks for itself every second and a half, in case that word never comes.
 - It uses five calls Apple doesn't document. macOS 27 closed that door, so the switch is only offered on macOS 14 to 26. It's off until you switch it on, and if it ever brings the app down it switches itself off.
 
 **The download.** A version tag makes GitHub build the app from this repository, on its own machine, and publish it on the Releases page with a signed note that says which commit it came from. Anyone can check theirs:
