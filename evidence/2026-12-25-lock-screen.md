@@ -1,6 +1,6 @@
 # The lock screen, and the live site, 25 December 2026
 
-**Who did it:** zero neigh, the AI that wrote the app, looking for holes in its own work, and then the owner, trying the fix by hand on a real Mac. The first is a self-review and not an independent test. Most of [the list](../tests/BY_HAND.md) is still to do.
+**Who did it:** zero neigh, the AI that wrote the app, looking for holes in its own work, and then the owner, trying the fix by hand on a real Mac. The first is a self-review and not an independent test. Nine of the ten on [the list](../tests/BY_HAND.md) are done.
 
 ## Found: the wallpaper could lie over the password box
 

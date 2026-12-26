@@ -4,8 +4,9 @@ The scripts test what a script can. These ten need a person. Do them on your own
 
 Write down what you saw, even when it's boring. A pass nobody wrote down doesn't count.
 
-**Tested by:**
-**Date, version and macOS:**
+**Last run:** 25 December 2026, by the owner, on a MacBook Pro with macOS 26.7. Nine of the ten are done, and all nine pass on 1.5.5 or 1.5.4. One failed first, and says so. Number 5 needs a Mac with two accounts.
+
+The owner made tilde, so this isn't an independent test.
 
 ## The lock screen
 
@@ -15,9 +16,9 @@ Switch on "alive on the lock screen" first. Lock with ctrl + cmd + Q.
 | --- | --- | --- | --- |
 | 1 | Lock. Type a wrong password, then the right one | Never hide the box or the clock, and be gone the moment you're in | **Pass,** 1.5.4 on macOS 26.7, 25 December 2026, by the owner. "Went smooth, typed two times, still no flickering" |
 | 2 | Run `python3 tests/shake_screen.py`, then lock. It changes the size of your screen while it's locked, then puts it back. Or pull out a real monitor | Drop back to the still each time, then start again with the clock and the password box clear. `Tilde --desktops` lists what happened | **Pass,** 1.5.4 on macOS 26.7, 25 December 2026, by the owner, with the script. [Details](../evidence/2026-12-25-lock-screen.md). A real monitor is still to try |
-| 3 | Run `python3 tests/saver.py lid`, lock, wait five seconds, close the lid, wait a minute, open it | Come back moving, or stay a still. Never cover the box | **Pass,** by tilde's own notes, 1.5.5 on macOS 26.7, 25 December 2026, by the owner. Asleep for 58 seconds. On waking it was still cut for the screen it was on, stayed for 9 seconds, and left in the second the Mac was unlocked |
+| 3 | Run `python3 tests/saver.py lid`, lock, wait five seconds, close the lid, wait a minute, open it | Come back moving, or stay a still. Never cover the box | **Pass,** 1.5.5 on macOS 26.7, 25 December 2026, by the owner. Asleep for 58 seconds. On waking it was still cut for the screen it was on, stayed for 9 seconds, and left in the second the Mac was unlocked. The owner saw nothing over the clock or the password box |
 | 4 | Run `python3 tests/saver.py`. It starts the screen saver and notes what's on top of what | Nothing of tilde's on the screen saver. On the lock screen after it, the wallpaper moves as usual | **Fail,** 1.5.4 on macOS 26.7, 25 December 2026, by the owner: the wallpaper lay on top of the screen saver. **Pass,** 1.5.5, the same day: nothing of tilde's went up while it ran. [Details](../evidence/2026-12-25-lock-screen.md) |
-| 5 | Switch to another account without signing out | Show nothing of yours on theirs | |
+| 5 | Switch to another account without signing out | Show nothing of yours on theirs | **Not tested.** The owner's Mac has one account |
 
 ## The app
 
