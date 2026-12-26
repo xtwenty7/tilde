@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://tilde-wallpapers.tilde-live.workers.dev/previews/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="a silver hand drawn in ones and zeros comes up out of a desert of digits under a black sun, with eight stone monuments around it">
+<meta property="og:image:alt" content="a silver hand drawn in ones and zeros comes up out of a desert of digits under a black sun, with eight black cubes around it">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -27,14 +27,14 @@
 <section class="stage" id="stage">
   <nav class="bar" aria-label="Main"><a class="logo" href="./" aria-label="Tilde, back to the start"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#f3f4f7"/><path d="M7.8 18.6c1.7-5 5.1-5.6 8.2-2.6s6.5 2.4 8.2-2.6" stroke="#101014" stroke-width="3.6"/></svg>Tilde</a><button id="motion" type="button" title="Stop or start everything that moves"></button><button id="alone" type="button" hidden></button></nav>
   <div class="art"><div class="lens" id="lens"><div class="plate" id="plate"><div id="still"><noscript><img src="previews/last-light.webp" alt=""></noscript></div><video id="film" muted loop playsinline disablepictureinpicture disableremoteplayback aria-label="Rings of light made of ones and zeros bend around a black hole"></video><video id="sharp" muted loop playsinline disablepictureinpicture disableremoteplayback aria-hidden="true"></video><video id="grand" muted loop playsinline disablepictureinpicture disableremoteplayback aria-hidden="true"></video></div></div>
-    <canvas class="orbit" id="orbit" role="img" aria-label="A silver hand drawn in ones and zeros comes up out of a desert with a black sun behind it, about to snap its fingers. Eight stone monuments circle it, one for each wallpaper"></canvas>
+    <canvas class="orbit" id="orbit" role="img" aria-label="A silver hand drawn in ones and zeros comes up out of a desert with a black sun behind it, about to snap its fingers. Eight black cubes with glowing signs circle it, one for each wallpaper"></canvas>
     <div class="wbar" id="wbar" hidden><b id="wname"></b><span id="hint"></span><button class="reframe" id="reframe" type="button"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5V17h14.5M2.5 7H17v14.5"/></svg>Reframe</button><button class="remove" id="remove" type="button" aria-label="Remove this picture" title="Remove this picture"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="view" id="view" hidden><canvas id="cv" role="img" aria-label="Your picture, drawn in moving ones and zeros"></canvas></div>
     <div class="room" id="room" hidden><div class="board" id="board"><canvas id="shot" aria-hidden="true"></canvas><div class="frame" id="frame" tabindex="0" role="group" aria-label="Crop frame, the shape of your screen. Arrow keys move it, plus and minus change its size, Enter accepts it."><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div></div>
     <label class="drop" id="drop" hidden><i class="eclipse" id="eclipse"></i><input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m4.2 17 4.6-5.1 3.4 3 3.2-3.6 4.6 5.4"/><circle cx="8.6" cy="8.9" r="1.4"/></svg><b id="droptitle">Drop a picture here</b><span id="dropsub">or click to choose one</span><small>JPG, PNG, WebP, HEIC or AVIF, up to 30 MB</small></label></div>
   <div class="menu" id="picks">
     <div class="copy"><h1>Typed after dark</h1>
-      <p class="onmac">Eight free live wallpapers for your Mac. <span class="point">Point at a monument.</span></p>
+      <p class="onmac">Eight free live wallpapers for your Mac. <span class="point">Point at a cube.</span></p>
       <p class="nomac">Eight live wallpapers that hang on a Mac. On this <span data-device>device</span> you can look around, or snap your own.</p>
       <div class="ways"><a class="get onmac" id="take" href="https://github.com/xtwenty7/tilde/releases/latest/download/tilde.dmg" rel="noopener noreferrer">Get tilde</a><a class="get two" id="own" href="#make">Snap your own</a></div></div>
     <ul class="tiles" id="list"></ul>

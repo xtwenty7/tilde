@@ -11,7 +11,7 @@ const stage = $("stage"), plate = $("plate"), still = $("still"), film = $("film
 document.documentElement.classList.toggle("other", !isMac); document.documentElement.classList.toggle("touch", matchMedia("(hover:none)").matches);
 for (const e of document.querySelectorAll("[data-device]")) e.textContent = device;
 
-/* ---- the eight slabs, each with a few words waiting. They're shown where the headline was ---- */
+/* ---- the eight, each with a few words waiting. They're shown where the headline was ---- */
 const APP = $("take").href, offer = () => el("div", { className: "saves" }, isMac && el("a", { className: "get", href: APP, rel: "noopener noreferrer" }, "Get tilde"), el("button", { className: "get two", type: "button", onclick: () => alone(true) }, icon("expand", 18), "See it big"));
 fill(list, SCENES.map(s => el("li", {}, el("button", { className: "pick", type: "button", data: { f: s.slug }, "aria-label": s.name, "aria-expanded": "false" }, icon(s.slug, 34)), el("div", { className: "more" }, el("h2", {}, s.name), el("p", {}, s.blurb), offer()))));
 
@@ -60,13 +60,20 @@ const roll = async f => {
 };
 const grow = f => { const mine = take; if (big() && !grand.src && top().src) join(grand, "big-" + f, () => mine !== take); };
 
-/* the picture fills the window, and its subject stays in it. On a phone it fills the top part, closer in */
+/* with a wallpaper open, its subject gets the top of the window, whole, and the picture goes dark below that, where the cubes begin. "See it big" is for all of it */
+const above = (s, W, H) => {
+  const small = W < 700, [x, top, end] = s.subject, from = small ? 58 : Math.max(64, H * .075), edge = small ? undefined : hero.ceiling(), to = small ? H * .80 : (edge ?? H * .60) - H * .03, k = Math.max((small ? 1.35 : .56) * W / 3456, Math.min(Math.max(W / 3456, H / 2234), (to - from) / (end - top) / 2234)), w = k * 3456, h = k * 2234;
+  if (edge) lens.style.setProperty("--edge", edge.toFixed(0) + "px"); else lens.style.removeProperty("--edge");
+  plate.classList.toggle("inset", w < W - 1); return [w, h, w < W ? (W - w) / 2 : Math.min(0, Math.max(W - w, W / 2 - x * w)), Math.min(0, from - top * h)];
+};
+/* otherwise the picture fills the window, and its subject stays in it */
 const frame = () => {
-  if (now === "make") return maker.fit(); const s = find(now) ?? HOME, W = lens.clientWidth, H = lens.clientHeight, [x, y, part] = s.lens, near = W < 700 && !stage.classList.contains("alone"), k = Math.max(H / 2234 / (near ? part : 1), W / 3456), w = k * 3456, h = k * 2234, keep = (v, box, full) => Math.min(0, Math.max(box - full, v));
-  for (const [n, v] of [["width", w], ["height", h], ["left", keep(W / 2 - x * w, W, w)], ["top", keep(H / 2 - y * h, H, h)]]) plate.style.setProperty(n, v.toFixed(1) + "px");
+  if (now === "make") return maker.fit(); const s = find(now) ?? HOME, W = lens.clientWidth, H = lens.clientHeight, put = (w, h, l, t) => { for (const [n, v] of [["width", w], ["height", h], ["left", l], ["top", t]]) plate.style.setProperty(n, v.toFixed(1) + "px"); };
+  if (s.subject && now !== HOME.slug && !stage.classList.contains("alone")) return put(...above(s, W, H)); plate.classList.remove("inset"); const [x, y, part] = s.lens, near = W < 700 && !stage.classList.contains("alone"), k = Math.max(H / 2234 / (near ? part : 1), W / 3456), w = k * 3456, h = k * 2234, keep = (v, box, full) => Math.min(0, Math.max(box - full, v));
+  put(w, h, keep(W / 2 - x * w, W, w), keep(H / 2 - y * h, H, h));
 };
 
-/* the hand and its ring. If this browser can't draw it, there's a wallpaper there instead, and a row of flat slabs */
+/* the hand and its ring. If this browser can't draw it, there's a wallpaper there instead, and a row of glass tiles */
 let ringed = true; stage.classList.add("ringed");
 const hero = new Hero({ names: SCENES.map(s => s.slug), items: [...list.children], moving, failed: () => { ringed = false; stage.classList.remove("ringed", "lit"); for (const b of list.querySelectorAll(".pick")) b.removeAttribute("style"); if (now === HOME.slug) show(""); } });
 
@@ -102,8 +109,8 @@ function show(f) {
 }
 const route = hash => { try { history.replaceState(null, "", hash || location.pathname); } catch { } };
 
-/* point at a slab and the wind takes the desert: its wallpaper was behind it. Click, tap or press Enter and it stays until you close it.
-   Letting go takes a moment, so there's time to get from the slab down to its button */
+/* point at a cube and the wind takes the desert: its wallpaper was behind it. Click, tap or press Enter and it stays until you close it.
+   Letting go takes a moment, so there's time to get from the cube down to its button */
 let soon, held = false; const HOLD = 130, LET_GO = 620;
 const later = (f, ms) => { clearTimeout(soon); soon = setTimeout(() => { if (now === "make" || now === (f || HOME.slug) || stage.classList.contains("alone")) return; if (held) { held = false; route(""); } show(f); }, ms); };
 const close = () => { clearTimeout(soon); held = false; route(""); show(""); };
@@ -130,7 +137,7 @@ motion.onclick = () => { paused = !paused; label(); settle(); if (now !== "make"
 const settle = () => { stage.classList.toggle("still", !moving()); play(); maker.tick(); desk.play(); hero.tick(); };
 onAwake(settle);
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(stage);
-new ResizeObserver(() => { if (now) { frame(); hero.fit(); } }).observe(lens.parentNode);
+new ResizeObserver(() => { if (now) { hero.fit(); frame(); } }).observe(lens.parentNode);
 hero.start(); glass();
 
 setup({ clip: f => clip(best(f), true), still: f => `previews/${wide ? "big-" : ""}${f}.webp`, calm: () => paused || !awake() });
