@@ -12,7 +12,7 @@ const on = { login: true, lock: false }, JOBS = [["login", () => "There when I l
 const face = () => {
   /* each wallpaper has its own little picture, so a slow one can't leave the last one up */
   const s = find(look ?? up), old = $("peek"), pic = s ? peeks[s.slug] ??= el("img", { src: `previews/peek-${s.slug}.webp`, width: 744, height: 468, alt: "" }) : old; if (pic !== old) { old.removeAttribute("id"); pic.id = "peek"; old.replaceWith(pic); } pic.hidden = !s;
-  const j = JOBS.find(([k]) => k === job); $("pname").textContent = j ? j[3] ?? j[1]() : s?.name ?? "Nothing up yet"; $("pstate").textContent = j ? job in on ? on[job] ? "On" : "Off" : "" : !s ? "Pick one" : s.slug !== up ? "Click to hang it" : held ? "Holding still" : "On your wall";
+  const j = JOBS.find(([k]) => k === job); $("pname").textContent = j ? j[3] ?? j[1]() : s?.name ?? "Nothing up yet"; $("pstate").textContent = j ? job in on ? on[job] ? "On" : "Off" : "" : !s ? "Pick one" : s.slug !== up ? "Click to hang it" : held ? "Holding still" : "On your wall"; $("pname").classList.toggle("long", $("pname").textContent.length > 11);
   for (const b of eight.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.s === up);
   for (const [k, name, sign] of JOBS) { const b = feet[k]; if (!b) continue; if (b.dataset.sign !== sign()) { b.dataset.sign = sign(); fill(b, icon(sign(), 20)); } b.setAttribute("aria-label", b.title = name()); if (k in on) b.setAttribute("aria-pressed", on[k]); } if (feet.hold) feet.hold.disabled = feet.down.disabled = !up;
 };
