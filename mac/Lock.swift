@@ -1,8 +1,12 @@
 //  The lock screen.
 //
 //  When you lock your Mac, macOS hides every app's windows and shows its own wallpaper. That's the still from Still.swift, which is the first
-//  frame of whatever you've hung. This lays the same wallpaper over that still, moving, starting from the same frame, so you can't see where
-//  one ends and the other begins. It fades out to nothing round the clock and round the place where you type your password.
+//  frame of whatever you've hung. This lays the same wallpaper over that still, moving. It fades out to nothing round the clock and round the
+//  place where you type your password, so there you go on seeing the still.
+//
+//  Which means that nothing big may cross that edge, or it comes apart: half a horse walking on legs that stand still. So each of the eight has
+//  a second film, made for here (shelf/<slug>/lock.mp4). It keeps the pose of the still, and what's near the edge hardly moves. The further
+//  from the clock and the password, the more it lives.
 //
 //  It only shows. It can't be clicked, it never sees a key you press, and it's gone the moment you unlock. It's off until you switch it on.
 //
@@ -103,9 +107,15 @@ final class Lock {
     nonisolated static let offered = (14...26).contains(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
     private lazy var sky: Sky? = Lock.offered ? Sky() : nil
     private var panes: [Pane] = [], watch: Task<Void, Never>?, busy: NSObjectProtocol?, awake = true, mended = 0
+    /// Called just before anything goes up, the first time and every time it starts over. If it brings tilde down, tilde should know next time what it was doing.
+    var careful: (@MainActor () -> Void)?
 
-    /// Is it locked right now? macOS keeps the answer in a public list of facts about the session.
-    static var locked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
+    /// macOS keeps a public list of facts about the session.
+    private static var facts: [String: Any] { (CGSessionCopyCurrentDictionary() as? [String: Any]) ?? [:] }
+    /// Is it you at the screen? You can be signed in, and locked, while someone else is using this Mac. If macOS doesn't say, it's you.
+    static var yourTurn: Bool { (facts["kCGSSessionOnConsoleKey"] as? Bool) != false }
+    /// Is it locked right now, with you in front of it?
+    static var locked: Bool { yourTurn && (facts["CGSSessionScreenIsLocked"] as? Bool) == true }
     /// Finds the calls while you're there, not in the middle of locking. False if they've gone.
     func prepare() -> Bool { sky != nil }
 
@@ -113,6 +123,8 @@ final class Lock {
     func show(_ film: URL, after rest: Double) {
         drop()
         guard Lock.locked, let sky else { return }                           // whoever asked, macOS has the last word
+        if NSScreen.screens.isEmpty { return }                               // the lid is shut. When a screen comes back, tilde hears of it and asks again
+        careful?()
         busy = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "a wallpaper on the lock screen")
         panes = NSScreen.screens.map { Pane(on: $0, film) }
         var said: [Int32] = []

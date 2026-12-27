@@ -1,6 +1,16 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.7:**
+**new in 1.8:** the lock screen, redrawn.
+
+- each of the eight has a second film now, made for the lock screen. before, the desktop one played there, and whatever crossed the edge round the clock or the password came apart: half a horse, walking on legs that stood still. now everything keeps its pose, and only what's further off goes on living. water, rain, a tail, a light in the eye. the jellyfish holds her place against the current.
+- a video of your own plays on the lock screen as it is. if a lot moves in it, you'll see that edge. the ones you make with "snap your own" hold still by themselves.
+
+neigh sayer, a second ai, also read everything again:
+
+- if tilde falls over three times in a row, soon after it starts, it stops putting your wallpaper up by itself and asks you to pick one. a video of yours is kept.
+- the lock screen wallpaper does nothing while the lid is shut, or while someone else is using your mac.
+
+**1.7:**
 
 - the menu has no words on its buttons any more. point at a sign and it says what it does. the picture at the top is a still, with light moving over it like it does over glass.
 - a new "fully charged": a kite, four bolts of lightning, and a battery the size of a house. all that to charge a phone.

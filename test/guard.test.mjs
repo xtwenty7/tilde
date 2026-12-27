@@ -73,4 +73,19 @@ test("reads HEIC and AVIF files that write their box sizes the unusual ways, and
   await assert.rejects(inspect(new Blob([Buffer.concat([ftyp, free64.subarray(0, 12)])])), says("bad_header"), "cut off inside the long size");
 });
 
+/* neigh sayer's review of 1.7, findings 1 and 2: both of these used to get in */
+test("reads the whole list of names, and every size, before letting a HEIC or AVIF in", async () => {
+  const box = (kind, ...parts) => { const body = Buffer.concat(parts.map(p => Buffer.from(p, "latin1"))), head = Buffer.alloc(8); head.writeUInt32BE(body.length + 8, 0); head.write(kind, 4, "latin1"); return Buffer.concat([head, body]); };
+  const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b.toString("latin1"); }, zero = u32(0), ispe = (w, h) => box("ispe", zero, u32(w), u32(h)).toString("latin1");
+  const meta = (...sizes) => box("meta", zero, box("iprp", box("ipco", ...sizes.map(s => ispe(...s))).toString("latin1")).toString("latin1")), names = (first, ...more) => box("ftyp", first, zero, ...more);
+  const file = (...parts) => inspect(new Blob([Buffer.concat(parts)])), other = Array(12).fill("ab00");
+  assert.equal((await file(names("avif", ...other, "mif1"), meta([1000, 1000]))).width, 1000, "a long list by itself is fine");
+  await assert.rejects(file(names("avif", "avis"), meta([1000, 1000])), says("bad_magic_bytes"), "an animation");
+  await assert.rejects(file(names("avif", ...other, "avis"), meta([1000, 1000])), says("bad_magic_bytes"), "an animation that says so after the first 64 bytes");
+  await assert.rejects(file(names("avif", ...Array(LIMITS.maxNamesBytes / 4).fill("ab00"), "avis"), meta([1000, 1000])), says("bad_header"), "a list nobody needs");
+  const cut = names("avif", ...other); cut.writeUInt32BE(500, 0); await assert.rejects(file(cut), says("bad_header"), "a list that's longer than the file");
+  assert.deepEqual(await file(names("heic", "mif1"), meta([512, 512], [4032, 3024], [320, 240])), { type: "image/heic", width: 4032, height: 3024 }, "tiles, the whole picture and a small one, like an iPhone's");
+  for (const sizes of [[[1000, 1000], [15000, 10]], [[15000, 10], [1000, 1000]], [[1000, 1000], [10, 15000]]]) await assert.rejects(file(names("avif", "mif1"), meta(...sizes)), says("invalid_dimensions"), `one size too many: ${sizes.join(" and ")}`);
+});
+
 test("sniff copes with anything", () => { for (let n = 0; n < 40; n++) assert.equal(sniff(new Uint8Array(n)), null); });

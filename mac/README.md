@@ -15,7 +15,7 @@ You need Apple's command line tools (`xcode-select --install`). A copy you build
 | `Still.swift` | Gives macOS a still of what's hung, for swipes, previews and the lock screen, and puts your old wallpaper back after |
 | `Lock.swift` | Keeps it moving on the lock screen |
 | `Menu.swift` | Draws the menu |
-| `shelf/` | The eight: a wallpaper, a still and an icon for each, and `list.json` with their fingerprints |
+| `shelf/` | The eight. For each: the wallpaper, a second film for the lock screen (`lock.mp4`), a still and an icon. `list.json` has the fingerprints of both films |
 | `fonts/` | Geist and Science Gothic, cut down and renamed. Licences inside |
 | `RELEASE.md` | What the Releases page says |
 

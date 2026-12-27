@@ -20,6 +20,7 @@ export const LIMITS = Object.freeze({
   decodeMs: 20_000,
   maxHeaderReads: 400,          // no file gets to keep the parser busy
   maxMetaBytes: 1024 * 1024,    // HEIC and AVIF keep their sizes in a "meta" box
+  maxNamesBytes: 1024,          // and start with a list of names for what they are. Real ones need about 40
   maxName: 40,
   maxNote: 120,
 });
@@ -107,7 +108,7 @@ const sizes = {
   "image/avif": isoSize,
 };
 
-/** HEIC and AVIF: find meta > iprp > ipco > ispe. A file can list several sizes, so take the biggest. */
+/** HEIC and AVIF: find meta > iprp > ipco > ispe. A file can list several sizes. None of them may be too big, and the biggest is the one we go by. */
 async function isoSize(read, file) {
   let at = 0;
   for (let i = 0; i < 64 && at + 8 <= file.size; i++) {
@@ -123,7 +124,7 @@ async function isoSize(read, file) {
           if (++seen > 4096) refuse("bad_header");
           const n = u32(b, from), k = text(b, from + 4, 4); if (n < 8 || from + n > to) refuse("bad_header");
           if ((path === "meta" && k === "iprp") || (path === "iprp" && k === "ipco")) walk(from + 8, from + n, k);
-          else if (path === "ipco" && k === "ispe") { if (n < 20) refuse("bad_header"); const w = u32(b, from + 12), h2 = u32(b, from + 16); if (!best || w * h2 > best[0] * best[1]) best = [w, h2]; }
+          else if (path === "ipco" && k === "ispe") { if (n < 20) refuse("bad_header"); const w = u32(b, from + 12), h2 = u32(b, from + 16); if (tooBig(w, h2)) refuse("invalid_dimensions"); if (!best || w * h2 > best[0] * best[1]) best = [w, h2]; }
           from += n;
         }
       };
@@ -135,16 +136,21 @@ async function isoSize(read, file) {
   return refuse("bad_header");
 }
 
+const tooBig = (width, height) => Math.max(width, height) > LIMITS.maxSide || width * height > LIMITS.maxPixels;
+
 export function checkSize(width, height) {
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)) refuse("invalid_dimensions");
-  if (Math.min(width, height) < LIMITS.minSide || Math.max(width, height) > LIMITS.maxSide || width * height > LIMITS.maxPixels) refuse("invalid_dimensions");
+  if (Math.min(width, height) < LIMITS.minSide || tooBig(width, height)) refuse("invalid_dimensions");
 }
 
 /** Steps 1 to 3. Takes a File or Blob, returns what it really is, or throws Rejected. */
 export async function inspect(file) {
   if (!file || !file.size) refuse("file_empty");
   if (file.size > LIMITS.maxBytes) refuse("file_too_large");
-  const head = new Uint8Array(await file.slice(0, 64).arrayBuffer()), type = sniff(head) ?? refuse("bad_magic_bytes");
+  const start = n => file.slice(0, n).arrayBuffer().then(b => new Uint8Array(b)), look = b => sniff(b) ?? refuse("bad_magic_bytes");
+  const head = await start(64), type = look(head), names = type === "image/avif" || type === "image/heic" ? u32(head, 0) : 0;
+  if (names > LIMITS.maxNamesBytes || names > file.size) refuse("bad_header");
+  if (names > head.length) look(await start(names));                   // the list of names goes on. "This is an animation" may be the last thing on it, so read it all
   const [width, height] = await sizes[type](reader(file), file);
   checkSize(width, height);
   return { type, width, height };

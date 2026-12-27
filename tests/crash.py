@@ -5,6 +5,7 @@ Crashes tilde on purpose, at the worst possible moment, then opens it again to s
     python3 tests/crash.py video            while it's putting up a video of yours
     python3 tests/crash.py video my.mp4     the same, with this one
     python3 tests/crash.py lock             just after you lock your Mac
+    python3 tests/crash.py often            again and again, each time a while after it started. Takes about a minute
 
 An app that opens the thing that killed it, every time you sign in, is one you can't get rid of. tilde should notice, and not do that.
 macOS may say that tilde quit unexpectedly. It's right: close the message. Your own files are left alone. "video" does replace the
@@ -113,6 +114,28 @@ def lock():
           "  2. in the ~ menu, \"alive on the lock screen\" has switched itself off. Switch it back on when you've seen it")
 
 
+def often():
+    """The other two crash it while it's putting something up. This one waits until that's done, so tilde can't tell what did it."""
+    from back import wall
+    if not opened():
+        sys.exit("tilde isn't in Applications, or won't open.")
+    if not wall():
+        sys.exit("tilde hasn't written anything down yet. Hang a wallpaper first.")
+    before = wall()
+    print("Have a wallpaper up. This crashes tilde until it learns, five times at most. Close any message from macOS.", flush=True)
+    for _ in range(5):
+        time.sleep(9)                                 # up, settled in, and no longer being careful
+        crash(); again()
+        said = [line for line in wall() if line not in before and "in a row" in line]
+        if said:
+            print(f"\ntilde wrote down:  {said[-1]}\n\nNow look. It passes if both are true:\n"
+                  "  1. nothing is moving on your desktop. A still picture may be left behind\n"
+                  "  2. the menu opened by itself, and says \"tilde kept falling over. pick one again\"\n"
+                  "Then pick a wallpaper. If you had \"alive on the lock screen\" on, that's off now too. A video of your own should still be there, next to \"hang your own\"")
+            return
+    print("\nFAIL. Five crashes in a row, and it still puts the same thing up every time.")
+
+
 if __name__ == "__main__":
     if sys.platform != "darwin":
         sys.exit("This one needs a Mac.")
@@ -121,5 +144,7 @@ if __name__ == "__main__":
         video(sys.argv[2] if len(sys.argv) > 2 else None)
     elif what == "lock":
         lock()
+    elif what == "often":
+        often()
     else:
         sys.exit(__doc__)

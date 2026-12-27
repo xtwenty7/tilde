@@ -298,7 +298,7 @@ struct OwnRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(Press())
-            .help("choose a video, or drop one on the ~")
+            .help(tilde.poster != nil && tilde.up != Store.yours ? "hang the one you had" : "choose a video, or drop one on the ~")
             if tilde.poster != nil {
                 Button { tilde.choose() } label: { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 13.5, weight: .medium)) }
                     .buttonStyle(Orb(lit: false, size: 36))

@@ -17,7 +17,8 @@ import UniformTypeIdentifiers
 
 // MARK: - The eight, and your own
 
-struct Piece: Decodable, Sendable { let slug: String, name: String, sha256: String, bytes: Int }
+struct Print: Decodable, Sendable { let sha256: String, bytes: Int }
+struct Piece: Decodable, Sendable { let slug: String, name: String, sha256: String, bytes: Int, lock: Print }
 
 enum Trouble: LocalizedError {
     case damaged, notAVideo, tooBig, fell
@@ -61,10 +62,11 @@ enum Store {
         return sum.finalize().map { String(format: "%02x", $0) }.joined()
     }
     /// True only for the exact file on the list. Size first, because it's free.
-    static func genuine(_ url: URL, _ piece: Piece) -> Bool {
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size == piece.bytes else { return false }
-        return (try? fingerprint(url)) == piece.sha256
+    static func genuine(_ url: URL, _ bytes: Int, _ sha256: String) -> Bool {
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size == bytes else { return false }
+        return (try? fingerprint(url)) == sha256
     }
+    static func genuine(_ url: URL, _ piece: Piece) -> Bool { genuine(url, piece.bytes, piece.sha256) }
 
     /// The file to hang, checked. It runs away from the main thread, so the menu never stutters.
     static func find(_ slug: String) async throws -> URL {
@@ -73,6 +75,12 @@ enum Store {
         let film = part(slug, "wallpaper.mp4")
         guard genuine(film, piece) else { throw Trouble.damaged }
         return film
+    }
+    /// The same wallpaper for the lock screen, where it keeps its pose. See Lock.swift. Yours hasn't got one, so it plays as it is.
+    static func calm(_ slug: String) async -> URL? {
+        guard slug != yours, let piece = pieces.first(where: { $0.slug == slug }) else { return nil }
+        let film = part(slug, "lock.mp4")
+        return genuine(film, piece.lock.bytes, piece.lock.sha256) ? film : nil
     }
 
     // MARK: a video from outside. This is the one thing tilde takes from strangers, so it goes through a narrow door
@@ -177,7 +185,7 @@ enum Store {
         say(pieces.count == 8, "the shelf has 8 wallpapers (\(pieces.count))")
         for piece in pieces {
             let whole = ["poster.jpg", "icon.png"].allSatisfy { FileManager.default.fileExists(atPath: part(piece.slug, $0).path) } && NSImage(contentsOf: part(piece.slug, "icon.png")) != nil
-            say(whole && genuine(part(piece.slug, "wallpaper.mp4"), piece), "\(piece.name) is complete and matches its fingerprint")
+            say(whole && genuine(part(piece.slug, "wallpaper.mp4"), piece) && genuine(part(piece.slug, "lock.mp4"), piece.lock.bytes, piece.lock.sha256), "\(piece.name) is complete and matches its fingerprints")
         }
         if let piece = pieces.min(by: { $0.bytes < $1.bytes }), var data = try? Data(contentsOf: part(piece.slug, "wallpaper.mp4")), !data.isEmpty {
             let bad = folder.appendingPathComponent("check.tmp")
@@ -369,9 +377,9 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let memory = UserDefaults.standard, still = Still(), lock = Lock()
     private var walls: [Wall] = []
-    private var film: URL?
+    private var film: URL?, calm: URL?                                    // what's on the wall, and the same for the lock screen
     private var job: Task<Void, Never>?, caution: Task<Void, Never>?, changing: Task<Void, Never>?, asked: Task<Void, Never>?, doctor: Task<Void, Never>?, rounds: Task<Void, Never>?
-    private var asleep = false, fell = false, saving = false, away: Date?, shifted = Date.distantPast
+    private var asleep = false, fell = false, tired = false, saving = false, away: Date?, shifted = Date.distantPast
     private var outside: Any?
     private var closed = Date.distantPast
     private lazy var panel: Panel = makePanel()
@@ -379,6 +387,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     /// Did it go down last time, while putting something up? Then don't walk into the same wall again.
     func applicationWillFinishLaunching(_ note: Notification) {
         Store.sweep()
+        count()
         if memory.bool(forKey: "locking") { for key in ["locking", "locks"] { memory.removeObject(forKey: key) }; locks = false }     // the lock screen did it, so that's off until you switch it on again
         memory.removeObject(forKey: "peeking")                              // the menu played films until 1.7
         guard memory.bool(forKey: "trying") else { return }
@@ -386,7 +395,22 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         if memory.string(forKey: "hung") == Store.yours { Store.forget() }     // or one click would put it up, and down it goes again
         for key in ["trying", "hung"] { memory.removeObject(forKey: key) }
     }
-    func applicationWillTerminate(_ note: Notification) { for key in ["trying", "locking"] { memory.removeObject(forKey: key) } }
+    /// The notes above only cover the first few seconds. This one is for a crash that comes later, after every sign in, from something tilde can't name.
+    /// Every start is counted, and forgotten once tilde has been up for ten minutes or is closed the normal way. After three in a row that ended badly, nothing goes up by itself.
+    /// A video of yours is left alone: it may not be what did it.
+    private func count() {
+        let falls = memory.integer(forKey: "falls"), known = memory.bool(forKey: "trying") || memory.bool(forKey: "locking")
+        memory.set(known ? 1 : falls + 1, forKey: "falls")
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(600))
+            self.memory.removeObject(forKey: "falls")
+        }
+        guard !known, falls > 2 else { return }
+        for key in ["hung", "locks", "falls"] { memory.removeObject(forKey: key) }
+        (locks, fell, tired) = (false, true, true)
+        Diary.write("fell over \(falls) times in a row. nothing goes up by itself", in: Diary.wall)
+    }
+    func applicationWillTerminate(_ note: Notification) { for key in ["trying", "locking", "falls"] { memory.removeObject(forKey: key) } }
     func applicationDidFinishLaunching(_ note: Notification) {
         if let button = item.button {
             button.image = Look.mark
@@ -427,6 +451,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
             DistributedNotificationCenter.default().addObserver(self, selector: what, name: Notification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
         }
         if locks, !lock.prepare() { locks = false }
+        lock.careful = { [weak self] in self?.careful() }
         checkLogin()
         let age = Int(ProcessInfo.processInfo.systemUptime)
         Diary.write(age < 900 ? "opened, \(age) seconds after your mac started" : "opened", in: Diary.wall)
@@ -436,7 +461,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         if fell {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 400_000_000)
-                self.trouble = Trouble.fell.errorDescription
+                self.trouble = self.tired ? "tilde kept falling over. pick one again" : Trouble.fell.errorDescription
                 self.openMenu(keep: true)
             }
             return
@@ -467,10 +492,11 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
         trouble = nil
         job = Task { [weak self] in
             do {
-                let found = try await find()
+                let found = try await find(), calm = await Store.calm(slug)
                 guard let self, !Task.isCancelled else { return }
                 if slug == Store.yours { self.poster = NSImage(contentsOf: Store.yourPoster) ?? Look.mark }
                 self.film = found
+                self.calm = calm
                 self.up = slug
                 self.memory.set(slug, forKey: "hung")
                 self.memory.set(true, forKey: "trying")                      // taken away once it has been up for a moment
@@ -488,7 +514,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     }
     func takeDown() {
         job?.cancel()
-        (up, look, film, trouble) = (nil, nil, nil, nil)
+        (up, look, film, calm, trouble) = (nil, nil, nil, nil, nil)
         for key in ["trying", "hung"] { memory.removeObject(forKey: key) }
         hold(false)
         job = Task { [weak self] in
@@ -642,20 +668,23 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
             for _ in 0..<20 where !Lock.locked { try? await Task.sleep(nanoseconds: 50_000_000) }
             if Task.isCancelled { return }
             guard Lock.locked else { self.lock.note("told it was locked, but it isn't. did nothing"); return }
-            guard self.locks, !self.saving, let film = self.film, !self.held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-            self.memory.set(true, forKey: "locking")                         // if this brings tilde down, it should know next time
+            guard self.locks, !self.saving, let film = self.calm ?? self.film, !self.held, !ProcessInfo.processInfo.isLowPowerModeEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
             self.lock.show(film, after: rest)
-            self.caution?.cancel()                                           // the last one mustn't clear the note this one has just made
-            self.caution = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
-                if !Task.isCancelled { self.memory.removeObject(forKey: "locking") }
-            }
+        }
+    }
+    /// If the lock screen brings tilde down, it should know next time.
+    private func careful() {
+        memory.set(true, forKey: "locking")
+        caution?.cancel()                                                    // the last one mustn't clear the note this one has just made
+        caution = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if !Task.isCancelled { self.memory.removeObject(forKey: "locking") }
         }
     }
     /// You're back, so go round once and see that everything is where it should be, whatever macOS did or didn't say while it slept.
     @objc private func unlocked() {
         over("unlocked. down")
-        guard film != nil, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
+        guard film != nil, Lock.yourTurn, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
         asleep = false
         cameBack()
         goRound()

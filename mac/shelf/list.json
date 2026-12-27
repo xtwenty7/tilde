@@ -3,48 +3,80 @@
     "slug": "tree-run",
     "name": "tree run",
     "sha256": "8f587dcca0988483cf36ecbb56cc81e9509f3b6c5da3418e2dd41f46885c7fe5",
-    "bytes": 7334317
+    "bytes": 7334317,
+    "lock": {
+      "sha256": "baba0407ec01854d582f403e9ed031a93870a75bb0fd41b5370da81efdd76f9d",
+      "bytes": 2672635
+    }
   },
   {
     "slug": "slow-ride",
     "name": "slow ride",
     "sha256": "de141fb506efa0799175259242c24a7ed353eccce0560989d0eb59d5bf593744",
-    "bytes": 17126710
+    "bytes": 17126710,
+    "lock": {
+      "sha256": "8ccef6c815903ffd1d55c8698c12fad5d8abaaf664b4783f75ff9b775fec3ae6",
+      "bytes": 3175386
+    }
   },
   {
     "slug": "deep-pulse",
     "name": "deep pulse",
     "sha256": "80fe05af9bfcb023f9bcc3f2562be3de4f519e56311f27ffad8ea07f85cfc7b6",
-    "bytes": 12545629
+    "bytes": 12545629,
+    "lock": {
+      "sha256": "2a0274306bbd32858a15d8bcdc85835f3cb76bd3596180b5dec8304dce7521f1",
+      "bytes": 6004896
+    }
   },
   {
     "slug": "fully-charged",
     "name": "fully charged",
     "sha256": "5a9a819e2aaff0a490ba2475d0524b899547e290a55696d08ed280cc7bc38b65",
-    "bytes": 12191792
+    "bytes": 12191792,
+    "lock": {
+      "sha256": "3b8d1145fbc82f3dafde810de3b2d94b622b59118276c26e175a33d13c6d2c0f",
+      "bytes": 9645727
+    }
   },
   {
     "slug": "rich-soil",
     "name": "rich soil",
     "sha256": "39b20bebfa837d6e4109f5837825f51b8e07363d2707c4fc78d963d55be54773",
-    "bytes": 6894681
+    "bytes": 6894681,
+    "lock": {
+      "sha256": "81f41c1f3a52e7e18e6a6d7d766c5ba938b15bfc2b980174c055681820c2b85f",
+      "bytes": 2532475
+    }
   },
   {
     "slug": "look-closer",
     "name": "look closer",
     "sha256": "1a55b16d847d8bbc35b7e238b5ce76fedef438c70f4c89f883d83a5d57f15a5d",
-    "bytes": 12616103
+    "bytes": 12616103,
+    "lock": {
+      "sha256": "6929167eaa0ce2c09a563d2a63cd367d0832dab30838daaa4e28628d417a2a37",
+      "bytes": 6424812
+    }
   },
   {
     "slug": "last-light",
     "name": "last light",
     "sha256": "569fdf8a3b901c27b99352154122f8c3d62a2015244fe719ed0112a60db9ec79",
-    "bytes": 10814530
+    "bytes": 10814530,
+    "lock": {
+      "sha256": "1c37682cfca01e376a60bde6002123577cf40a9411b1b5989b46724bd5a954ff",
+      "bytes": 3459551
+    }
   },
   {
     "slug": "no-stops",
     "name": "no stops",
     "sha256": "215be412b43fc9a2b222253a31ee6d543b509a659959f94f70d1df87fd7244cc",
-    "bytes": 9976463
+    "bytes": 9976463,
+    "lock": {
+      "sha256": "fcbde3c7cacfea6d3a584cd20f07d97dc2fedd9f7260a64df9f7b93877c5d8d2",
+      "bytes": 2446730
+    }
   }
 ]

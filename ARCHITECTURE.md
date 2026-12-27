@@ -77,7 +77,7 @@ Four Swift files, no libraries. It draws a window behind the desktop icons and p
 
 **What it's allowed to do** is in `mac/Tilde.entitlements`, and there are two lines: run inside Apple's sandbox, and read a file the user hands it. It has no permission to use the network, so it can't download, update itself or report anything, whatever a bug or a hostile video made it try. macOS enforces that, not our code. `npm test` fails if a third permission turns up.
 
-**The eight wallpapers are inside it.** Each one's SHA-256 is in `mac/shelf/list.json`, and the app checks it before it plays the file. That catches damage. It isn't protection from someone who can already change files inside the app, because they could change the list too.
+**The eight wallpapers are inside it,** each with a second film for the lock screen. The SHA-256 of both is in `mac/shelf/list.json`, and the app checks it before it plays the file. That catches damage. It isn't protection from someone who can already change files inside the app, because they could change the list too.
 
 **Your own video** is copied into the app's own folder and opened by macOS's video player. A hostile one is the biggest risk the app takes, and the sandbox is what limits it. Everything from outside comes through one door, `Store.adopt`: it opens one ordinary file of up to 4 GB, copies it, then checks the copy, so what was checked is what gets played. The video has to be playable and have a length, and may not point at any other file or address. Every picture in it has to fit in 8192 pixels, after it's been turned or stretched too. If the app goes down while putting something up, or while showing your own video in the menu, it doesn't try that again by itself. If your own video did it, tilde's copy is thrown away.
 
@@ -122,7 +122,7 @@ Whichever it is, prices and purchases have to be checked on the server and never
 
 - The guard reads headers, not whole files. A decoder bug triggered by valid-looking data would still reach the decoder. Keeping browsers up to date is the defence there.
 - HEIC opens only where the system supports it, mainly Safari.
-- For HEIC and AVIF the guard uses the biggest size listed in the file, including padding, so a picture right at the limit can be refused.
+- For HEIC and AVIF the guard goes by the biggest size listed in the file, including padding, so a picture right at the limit can be refused. If any size in the list is over the limit, it's refused too.
 - Trusted Types needs a recent browser. In older ones the rest still applies.
 - The rate limits are per Cloudflare location and approximate.
 - A big enough flood on the endpoint could use up a day's free Worker requests. The site itself would stay up, because static files don't count towards that. Only the counting would stop.
