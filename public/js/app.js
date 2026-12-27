@@ -28,7 +28,7 @@ const pictures = Object.fromEntries(SCENES.map(s => [s.slug, el("div", {}, el("i
 /* small letters turn to mush when they're stretched, so how sharp a picture has to be depends on the screen it's for. A slow connection, or one that's asked us to go easy, gets the smaller clip */
 const phone = () => innerWidth <= 640, wide = !phone() && innerWidth * (devicePixelRatio || 1) > 1700 && !navigator.connection?.saveData, hevc = !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"'); let quick = true, poor = false;
 const best = f => wide && hevc && quick && !poor ? "big-" + f : f;
-const timed = url => { const t = performance.getEntriesByName(url)[0]; if (t?.transferSize > 1e5) quick = t.encodedBodySize / Math.max(1, t.responseEnd - t.responseStart) > 3000; };         // bytes in a millisecond
+const timed = url => { const t = performance.getEntriesByName(url)[0]; if (t?.transferSize > 1e5) quick = t.encodedBodySize / Math.max(1, t.responseEnd - t.responseStart) > 1000; };         // bytes in a millisecond
 const picture = f => { const box = pictures[f]; return box.ready ??= new Promise(done => { const i = el("img", { alt: "" }); i.onload = () => { timed(i.src); i.classList.add("here"); done(); }; i.onerror = () => { i.remove(); delete box.ready; done(); }; i.src = `previews/${wide ? "big-" : ""}${f}.webp`; box.append(i); }); };
 
 /* Safari won't play a video from a host that can't send part of a file, so each clip is fetched whole, then played.
@@ -54,7 +54,9 @@ const join = async (v, f, over) => {
   await heard(v, "loadeddata", 6000); if (!over() && v.readyState < 2 && moving() && v.src === u) letGo(v);
 };
 const big = () => (held || stage.classList.contains("alone")) && !phone() && hevc && !poor;
-/* on a computer the still holds, perfectly sharp, until a clip as sharp as the screen is here. You never see it get worse. A phone starts with the light clip, so it moves as soon as it can */
+/* a sharp clip has to be here whole before Safari will play it, and that can take five seconds. If it isn't here in a quarter of one, the light clip is fetched as well and runs until it is, so what you open always moves soon */
+const meanwhile = async (f, over) => { await rest(250); if (over() || top().src) return; const u = await clip("light-" + f); if (over() || top().src) return; film.src = u; play(); };
+/* the still comes first, then the clip that's as sharp as the screen. A phone starts with the light one, always */
 const roll = async f => {
   const mine = ++take, over = () => mine !== take;
   if (wide) { let here = false; await Promise.race([picture(f).then(() => { here = true; }), rest(1500)]); if (over()) return; if (!here) quick = false; }       // the still first: it's what you're looking at, and it shows how fast the line is
@@ -62,10 +64,11 @@ const roll = async f => {
   if (!clips[name]?.here) {
     if (!clips[first]?.here && !held && now !== HOME.slug) { await rest(420); while (leaving && !over()) await rest(60); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
     if (phone()) { const u = await clip(first); if (over()) return; film.src = u; play(); if (!stage.classList.contains("alone")) { await rest(900); if (over()) return; } }
+    else meanwhile(f, over);
   }
   if (name !== f) { if (!grand.src) await join(grand, name, over); if (over() || grand.getAttribute("src")) return; }        // and if it can't play the sharpest, the next one down
   if (!sharp.src) await join(sharp, f, over); if (over()) return; if (sharp.getAttribute("src")) return grow(f);
-  if (!film.src) { const u = await clip("light-" + f); if (!over()) { film.src = u; play(); } }
+  if (!film.src) { const u = await clip("light-" + f); if (!over() && !film.src) { film.src = u; play(); } }
 };
 const grow = f => { const mine = take; if (big() && !grand.src && top().src) join(grand, "big-" + f, () => mine !== take); };
 
@@ -120,12 +123,15 @@ const route = hash => { try { history.replaceState(null, "", hash || location.pa
 
 /* point at a cube and the wind takes the desert: its wallpaper was behind it. Click, tap or press Enter and it stays until you close it.
    Letting go takes a moment, so there's time to get from the cube down to its button */
-let soon, held = false; const HOLD = 130, LET_GO = 620;
+let soon, held = false, spot, aim; const HOLD = 130, LET_GO = 620;
+/* the ring turns, so cubes also pass under a mouse that's lying still. That isn't pointing: it would swap a wallpaper you've only just opened, and throw away its clip half-way */
+const pointing = e => { const real = spot ? spot[0] !== e.clientX || spot[1] !== e.clientY : !held; spot = [e.clientX, e.clientY]; return real; };
 const later = (f, ms) => { clearTimeout(soon); soon = setTimeout(() => { if (now === "make" || now === (f || HOME.slug) || stage.classList.contains("alone")) return; if (held) { held = false; route(""); } show(f); }, ms); };
 const close = () => { clearTimeout(soon); held = false; route(""); show(""); };
 for (const li of list.children) {
-  li.addEventListener("pointerenter", e => { if (e.pointerType !== "mouse") return; leaving = false; later(li.firstChild.dataset.f, HOLD); });
-  li.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; clearTimeout(soon); if (!held) { leaving = true; later("", LET_GO); } });
+  const point = e => { if (e.pointerType !== "mouse" || aim === li || !pointing(e)) return; aim = li; leaving = false; later(li.firstChild.dataset.f, HOLD); };
+  li.addEventListener("pointerenter", point); li.addEventListener("pointermove", point);
+  li.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; if (aim === li) aim = undefined; clearTimeout(soon); if (!held) { leaving = true; later("", LET_GO); } });
 }
 list.addEventListener("click", e => { const b = e.target.closest(".pick"); if (!b) return; const f = b.dataset.f; clearTimeout(soon); if (now === f && held) return close(); held = true; if (now !== f) show(f); else grow(f); route("#" + f); desk.scene(find(f)); });
 document.addEventListener("click", e => { if (held && now !== "make" && !stage.classList.contains("alone") && e.target.closest(".stage") && !e.target.closest(".tiles li, .bar, a")) close(); });
@@ -136,6 +142,7 @@ function alone(on) {
   if (on) { scrollTo(0, 0); shut.focus(); } else list.querySelector("[aria-expanded=true]")?.focus({ preventScroll: true });
 }
 fill(shut, icon("close", 18), "Back to the wall"); shut.onclick = () => alone(false);
+stage.addEventListener("pointermove", e => { if (e.pointerType === "mouse") spot = [e.clientX, e.clientY]; });
 addEventListener("keydown", e => { if (e.key !== "Escape") return; if (stage.classList.contains("alone")) alone(false); else if (now !== "make" && now !== HOME.slug) close(); });
 
 /* ---- the one button at the top ---- */

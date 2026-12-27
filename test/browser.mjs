@@ -45,22 +45,32 @@ await it("on a slow connection, no wallpaper is ever shown under another one's n
   await p.goto(U + "/#last-light"); await wait(p, () => sharp.currentTime > 0 && sharp.classList.contains("on"));                                       // the black hole is up and running
   for (const f of ["deep-pulse", "slow-ride", "no-stops"]) {
     await p.evaluate(f => { document.querySelector(`.pick[data-f=${f}]`).click(); }, f); await wait(p, f => still.innerHTML.includes("tiny-" + f) && still.querySelector("img").naturalWidth > 0, f);
-    assert.deepEqual(await p.evaluate(() => [film.src, sharp.src, sharp.classList.contains("on"), film.poster, still.querySelectorAll("img").length, /last-light/.test(plate.innerHTML)]), ["", "", false, "", 2, false], f); await p.waitForTimeout(200); assert.ok(asked.includes(`${f}.mp4`)); assert.ok(!asked.includes(`light-${f}.mp4`), "a computer never gets the small clip");
+    assert.deepEqual(await p.evaluate(() => [film.src, sharp.src, sharp.classList.contains("on"), film.poster, still.querySelectorAll("img").length, /last-light/.test(plate.innerHTML)]), ["", "", false, "", 2, false], f); await p.waitForTimeout(200); assert.ok(asked.includes(`${f}.mp4`)); assert.ok(!asked.includes(`light-${f}.mp4`) || asked.indexOf(`light-${f}.mp4`) > asked.indexOf(`${f}.mp4`), "on a computer the small clip only fills the wait");
   }
   await p.waitForTimeout(200); assert.ok(stopped.includes("deep-pulse.mp4") && stopped.includes("slow-ride.mp4"), "looking away stops a download"); assert.ok(!stopped.includes("no-stops.mp4"));
   shut = false; for (const r of held) await r.continue().catch(() => {}); await wait(p, () => sharp.classList.contains("on") && film.paused && !sharp.paused && still.querySelector(".here"));
   await p.locator("#screen").scrollIntoViewIfNeeded(); await p.locator("#eight [data-s=rich-soil]").hover(); assert.match(await p.evaluate(() => peek.src), /peek-rich-soil/); assert.equal(await p.locator("#peek").count(), 1); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
-await it("a sharp screen gets sharp pictures, and they never get worse", async () => {
+await it("a sharp screen gets the sharp still and the sharp clip, and a slow line a lighter one", async () => {
   const plain = await readFile(root + "public/previews/slow-ride.mp4"), visit = async (o, slow) => {
     const p = await page("mac", o); await p.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => "probably"; }); await p.route("**/previews/big-*.mp4", r => r.fulfill({ status: 200, contentType: "video/mp4", body: plain }));
     if (slow) { const c = await p.context().newCDPSession(p); await c.send("Network.enable"); await c.send("Network.emulateNetworkConditions", { offline: false, latency: 20, downloadThroughput: 5e5, uploadThroughput: 5e5 }); }
     await p.goto(U + "/#slow-ride"); await wait(p, () => still.querySelector(".here")); if (!slow) await wait(p, () => __clip()?.currentTime > 0); else await p.waitForTimeout(700); if (o.viewport?.width === 390) await wait(p, () => sharp.classList.contains("on"));
-    const asked = [...new Set(p.sent.map(r => r.url().split("/").pop()).filter(n => /slow-ride\.(mp4|webp)$/.test(n) && !/^(tiny|peek)/.test(n)))]; assert.deepEqual(p.bad, []); await p.context().close(); return asked.join(" ");
+    const asked = [...new Set(p.sent.map(r => r.url().split("/").pop()).filter(n => /slow-ride\.(mp4|webp)$/.test(n) && !/^(tiny|peek)/.test(n)))]; assert.deepEqual(p.bad, []); await p.context().close(); return asked.filter(n => o.viewport?.width === 390 || !n.startsWith("light-")).join(" ");         // the light one may fill the wait on a computer too. That has a test of its own, next
   };
-  assert.equal(await visit({ deviceScaleFactor: 2 }), "big-slow-ride.webp big-slow-ride.mp4", "a retina screen: the sharp still, then the sharp clip, and nothing smaller"); assert.equal(await visit({ deviceScaleFactor: 2 }, true), "big-slow-ride.webp slow-ride.mp4", "a slow line gets a lighter clip");
+  assert.equal(await visit({ deviceScaleFactor: 2 }), "big-slow-ride.webp big-slow-ride.mp4", "a retina screen: the sharp still, then the sharp clip"); assert.equal(await visit({ deviceScaleFactor: 2 }, true), "big-slow-ride.webp slow-ride.mp4", "a slow line gets a lighter clip");
   assert.equal(await visit({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 }), "light-slow-ride.mp4 slow-ride.webp slow-ride.mp4", "a phone starts light");
+});
+
+await it("what you open moves soon, even while the sharp clip is still on its way, and nothing jumps when it comes", async () => {
+  const p = await page("mac"); await p.route("**/previews/tree-run.mp4", async r => { await new Promise(d => setTimeout(d, 7000)); r.continue(); }); await p.goto(U + "/"); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector(".pick[data-f=tree-run]").click());
+  await wait(p, () => film.currentTime > .3 && !film.paused && !sharp.classList.contains("on")); await wait(p, () => sharp.classList.contains("on") && !sharp.paused); const apart = await p.evaluate(() => Math.abs(sharp.currentTime - film.currentTime)); assert.ok(apart < 1, `they're ${apart} s apart`); assert.ok(await p.evaluate(() => film.paused)); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("a cube that drifts under a still mouse doesn't take over a wallpaper you've picked. A mouse that moves does", async () => {
+  const p = await page("mac"); await p.goto(U + "/"); await p.waitForTimeout(500); const on = () => p.evaluate(() => document.querySelector(".pick[aria-expanded=true]")?.dataset.f), at = (f, t, x) => p.evaluate(([f, t, x]) => document.querySelector(`li:has([data-f=${f}])`).dispatchEvent(new PointerEvent(t, { bubbles: t === "pointermove", pointerType: "mouse", clientX: x, clientY: 400 })), [f, t, x]);
+  await at("tree-run", "pointermove", 300); await p.evaluate(() => document.querySelector(".pick[data-f=tree-run]").click()); await at("tree-run", "pointerleave", 300); await at("no-stops", "pointerenter", 300); await p.waitForTimeout(900); assert.equal(await on(), "tree-run"); await at("no-stops", "pointermove", 304); await wait(p, () => document.querySelector(".pick[aria-expanded=true]")?.dataset.f === "no-stops"); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
 await it("on an ordinary screen the sharpest clip is for a wallpaper you've picked, and joins in where the last one was", async () => {
