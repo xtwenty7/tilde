@@ -48,7 +48,8 @@ export function setup(c) {
     notice(b, peek);
   }
   const press = { login() { on.login = !on.login; }, lock() { on.lock = !on.lock; }, hold() { held = !held; desk.play(); }, down() { hang(null); }, quit() { hang(null); open(false); } };
-  fill($("feet"), JOBS.map(([k]) => { const b = feet[k] = el("button", { type: "button", id: "p" + k, onclick: () => { press[k](); face(); } }); notice(b, yes => { job = yes ? k : job === k ? null : job; face(); }); return b; }));
+  for (const [k] of JOBS) { const b = feet[k] = el("button", { type: "button", id: "p" + k, onclick: () => { press[k](); face(); } }); notice(b, yes => { job = yes ? k : job === k ? null : job; face(); }); }
+  fill($("corner"), feet.hold); fill($("feet"), JOBS.filter(([k]) => k !== "hold").map(([k]) => feet[k]));
   /* a clip that won't play goes away again, and there's the still */
   video.addEventListener("error", () => { if (!video.getAttribute("src")) return; video.removeAttribute("src"); video.load(); });
   /* the ~ opens and shuts it, like on a Mac */

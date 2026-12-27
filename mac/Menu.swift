@@ -1,4 +1,4 @@
-//  The menu: one drop of glass with the wall showing through it, and white for whatever is up.
+//  The menu: one sheet of glass with the wall showing through it, round drops on it, and white for whatever is up or on.
 
 import AppKit
 import CoreText
@@ -20,11 +20,13 @@ enum Look {
     static let drop = LinearGradient(colors: [.white, grey(0xe4e5ea)], startPoint: .top, endPoint: .bottom)
     /// Glass is brightest where the light comes in, top left, and again where it leaves, bottom right.
     static let rim = LinearGradient(stops: [.init(color: .white.opacity(0.52), location: 0), .init(color: .white.opacity(0.13), location: 0.34), .init(color: .white.opacity(0.09), location: 0.66), .init(color: .white.opacity(0.32), location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    /// A box inside a box is less round by exactly the gap between them, so the curves run side by side.
-    static let round: CGFloat = 30, gap: CGFloat = 8, inner: CGFloat = 22, box: CGFloat = 18
-    /// Clear space round the pane, for its shadow to fall in. macOS would cut the shadow from the window, which is square.
+    /// Four columns, and everything keeps to them: four drops and the three gaps between them are as wide as the picture and as "hang your own".
+    static let drop4: CGFloat = 58, gap: CGFloat = 10, wide: CGFloat = 4 * 58 + 3 * 10, tall: CGFloat = 148
+    /// The picture is as round as a drop, and the sheet is rounder by exactly the gap round them, so in every corner the curves run side by side.
+    static let round: CGFloat = 29, sheet: CGFloat = 29 + 10
+    /// Clear space round the sheet, for its shadow to fall in. macOS would cut the shadow from the window, which is square.
     static let air = EdgeInsets(top: 14, leading: 40, bottom: 52, trailing: 40)
-    static let posing = CommandLine.arguments.contains("--draw")             // glass can't be photographed from inside, so the pictures get a plain dark pane
+    static let posing = CommandLine.arguments.contains("--draw")             // glass can't be photographed from inside, so the pictures get a plain dark sheet
 
     /// The ~ for the menu bar. A template, so macOS colours it to suit the bar.
     static let mark: NSImage = {
@@ -78,27 +80,25 @@ struct MenuView: View {
         guard let shown else { return "pick one" }
         if shown != tilde.up { return "click to hang it" }
         if tilde.held { return "holding still" }
-        return tilde.resting ? "still, to save battery" : "on your wall"
+        return tilde.resting ? "saving battery" : "on your wall"
     }
     private var rows: [[Piece]] { stride(from: 0, to: Store.pieces.count, by: 4).map { Array(Store.pieces[$0..<min($0 + 4, Store.pieces.count)]) } }
 
     var body: some View {
         VStack(spacing: Look.gap) {
-            window
-            VStack(spacing: 6) {
-                ForEach(rows.indices, id: \.self) { row in
-                    HStack(spacing: 6) {
-                        ForEach(rows[row], id: \.slug) { piece in
-                            Tile(piece: piece, up: piece.slug == tilde.up, pick: { pick(piece.slug) }, point: { point(piece.slug, $0) })
-                        }
+            window.overlay(alignment: .topTrailing) { if Lock.offered, tilde.up != nil { round(.hold, size: 31, ground: .picture).padding(9) } }
+            ForEach(rows.indices, id: \.self) { row in
+                HStack(spacing: Look.gap) {
+                    ForEach(rows[row], id: \.slug) { piece in
+                        Tile(piece: piece, up: piece.slug == tilde.up, pick: { pick(piece.slug) }, point: { point(piece.slug, $0) })
                     }
                 }
             }
             OwnRow(tilde: tilde, point: { point(Store.yours, $0) })
-            controls
+            HStack(spacing: Look.gap) { ForEach(row, id: \.self) { round($0, size: Look.drop4, ground: .sheet) } }
         }
+        .frame(width: Look.wide)
         .padding(Look.gap)
-        .frame(width: 392)
         .foregroundColor(.white)
         .background(Backing())
         .background(Shade())
@@ -111,22 +111,22 @@ struct MenuView: View {
 
     /// A still, and light moving over it like it does over glass. It used to be a film. A still is lighter on your Mac, and it means your own video is only ever played in one place.
     private var window: some View {
-        let shape = RoundedRectangle(cornerRadius: Look.inner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Look.round, style: .continuous)
         return ZStack(alignment: .bottom) {
             Color.black
-            if let still { Image(nsImage: still).resizable().aspectRatio(contentMode: .fill).frame(width: 376, height: 236).clipped().id(shown).transition(.opacity) }
+            if let still { Image(nsImage: still).resizable().aspectRatio(contentMode: .fill).frame(width: Look.wide, height: Look.tall).clipped().id(shown).transition(.opacity) }
             Sheen(on: tilde.open).allowsHitTesting(false)
             LinearGradient(stops: [.init(color: .clear, location: 0.46), .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(title).font(Look.display(24)).tracking(-0.4)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title).font(Look.display(19)).tracking(-0.3)
                 Spacer(minLength: 0)
-                Text(status).font(Look.text(13)).foregroundColor(Look.grey(0xd2d2d2)).layoutPriority(1)
+                Text(status).font(Look.text(11.5)).foregroundColor(Look.grey(0xd2d2d2)).layoutPriority(1)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .padding(EdgeInsets(top: 0, leading: 18, bottom: 13, trailing: 18))
+            .padding(EdgeInsets(top: 0, leading: 17, bottom: 12, trailing: 17))
         }
-        .frame(width: 376, height: 236)
+        .frame(width: Look.wide, height: Look.tall)
         .animation(.easeOut(duration: 0.16), value: shown)
         .clipShape(shape)
         .overlay(shape.strokeBorder(tilde.catching ? AnyShapeStyle(Color.white) : AnyShapeStyle(Look.rim), lineWidth: tilde.catching ? 3 : 1).allowsHitTesting(false))
@@ -135,24 +135,20 @@ struct MenuView: View {
 
     // MARK: the round ones
 
-    private var controls: some View {
-        HStack(spacing: 0) {
-            ForEach(Lock.offered ? [Job.login, .lock, .hold, .down, .quit] : [.login, .hold, .down, .quit], id: \.self) { job in
-                Button { press(job) } label: {
-                    Image(systemName: symbol(job)).font(.system(size: 18, weight: .medium))
-                        .overlay(alignment: .topTrailing) { if job == .login, tilde.forgot { Circle().fill(Look.warm).frame(width: 7, height: 7).offset(x: 9, y: -7) } }
-                }
-                .buttonStyle(Orb(lit: lit(job)))
-                .disabled(!able(job))
-                .onHover { on in if on { near = job } else if near == job { near = nil } }
-                .help(name(job))
-                .accessibilityLabel(name(job))
-                .accessibilityValue(state(job))
-                .accessibilityAddTraits(lit(job) ? .isSelected : [])
-                .frame(maxWidth: .infinity)
-            }
+    /// Holding still is something you do to the picture, so it's on the picture. Where there's no lock screen to switch on (macOS 13, and 27 and later) it takes that place in the row, and the row stays full.
+    private var row: [Job] { [.login, Lock.offered ? .lock : .hold, .down, .quit] }
+    private func round(_ job: Job, size: CGFloat, ground: Ground) -> some View {
+        Button { press(job) } label: {
+            Image(systemName: symbol(job)).font(.system(size: size * 0.32, weight: .medium))
+                .overlay(alignment: .topTrailing) { if job == .login, tilde.forgot { Circle().fill(Look.warm).frame(width: 6, height: 6).offset(x: 8, y: -6) } }
         }
-        .padding(.vertical, 5)
+        .buttonStyle(Orb(lit: lit(job), size: size, ground: ground))
+        .disabled(!able(job))
+        .onHover { on in if on { near = job } else if near == job { near = nil } }
+        .help(name(job))
+        .accessibilityLabel(name(job))
+        .accessibilityValue(state(job))
+        .accessibilityAddTraits(lit(job) ? .isSelected : [])
     }
     private func symbol(_ job: Job) -> String {
         switch job {
@@ -209,7 +205,7 @@ struct MenuView: View {
 /// Two soft lights that drift, and a thin streak that crosses now and then, as if someone were tilting the pane. It only moves while the menu is open, and not at all if you've asked macOS for less motion.
 struct Sheen: View {
     let on: Bool
-    private let size = CGSize(width: 376, height: 236)
+    private let size = CGSize(width: Look.wide, height: Look.tall)
     private var moves: Bool { on && !Look.posing && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     var body: some View {
@@ -248,13 +244,12 @@ struct Tile: View {
             ZStack {
                 Color.clear
                 if let icon = Look.icons[piece.slug] {
-                    Image(nsImage: icon).renderingMode(.template).resizable().frame(width: 30, height: 30).foregroundColor(up ? Color.black : Color.white)
+                    Image(nsImage: icon).renderingMode(.template).resizable().frame(width: 25, height: 25).foregroundColor(up ? Color.black : Color.white)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 74)
-            .drop(RoundedRectangle(cornerRadius: Look.box, style: .continuous), lit: up, near: near)
-            .contentShape(Rectangle())
+            .frame(width: Look.drop4, height: Look.drop4)
+            .drop(Look.drop4 / 2, lit: up, near: near)
+            .contentShape(Circle())
         }
         .buttonStyle(Press())
         .animation(.easeOut(duration: 0.14), value: near)
@@ -273,26 +268,25 @@ struct OwnRow: View {
     @State private var near = false
 
     var body: some View {
-        let thumb = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        return HStack(spacing: 13) {
+        HStack(spacing: 10) {
             Button { if tilde.poster != nil, tilde.up != Store.yours { tilde.hang(Store.yours) } else { tilde.choose() } } label: {
-                HStack(spacing: 13) {
+                HStack(spacing: 10) {
                     ZStack {
                         if let poster = tilde.poster {
-                            Image(nsImage: poster).resizable().aspectRatio(contentMode: .fill).frame(width: 44, height: 44).clipShape(thumb)
+                            Image(nsImage: poster).resizable().aspectRatio(contentMode: .fill).frame(width: 36, height: 36).clipShape(Circle())
                         } else {
-                            thumb.fill(Color.white.opacity(tilde.catching ? 0.35 : 0.12))
-                            Image(systemName: "plus").font(.system(size: 16, weight: .medium))
+                            Circle().fill(Color.white.opacity(tilde.catching ? 0.38 : 0.17))
+                            Image(systemName: "plus").font(.system(size: 13.5, weight: .medium))
                         }
-                        thumb.strokeBorder(Look.rim, lineWidth: 1)
+                        Circle().strokeBorder(Look.rim, lineWidth: 1).opacity(tilde.poster == nil ? 0 : 1)
                     }
-                    .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("hang your own").font(Look.strong(15))
-                        if let trouble = tilde.trouble { Text(trouble).font(Look.text(13.5)).foregroundColor(Look.warm) }
+                    .frame(width: 36, height: 36)
+                    VStack(alignment: .leading, spacing: 0.5) {
+                        Text("hang your own").font(Look.strong(13))
+                        Text(tilde.trouble ?? "any video, or a snap").font(Look.text(11.5)).foregroundColor(tilde.trouble == nil ? Look.grey(0xececec) : Look.warm).lineLimit(tilde.trouble == nil ? 1 : 2)
                     }
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
@@ -300,15 +294,15 @@ struct OwnRow: View {
             .buttonStyle(Press())
             .help(tilde.poster != nil && tilde.up != Store.yours ? "hang the one you had" : "choose a video, or drop one on the ~")
             if tilde.poster != nil {
-                Button { tilde.choose() } label: { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 13.5, weight: .medium)) }
-                    .buttonStyle(Orb(lit: false, size: 36))
+                Button { tilde.choose() } label: { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11.5, weight: .medium)) }
+                    .buttonStyle(Orb(lit: false, size: 30, ground: .sheet))
                     .help("swap it for another")
                     .accessibilityLabel("swap it for another")
             }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 66)
-        .drop(RoundedRectangle(cornerRadius: Look.box, style: .continuous), near: near)
+        .padding(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 11))
+        .frame(height: 52)
+        .drop(26, near: near, on: .well)
         .animation(.easeOut(duration: 0.14), value: near)
         .onHover { near = $0; if tilde.poster != nil { point($0) } }
     }
@@ -316,22 +310,23 @@ struct OwnRow: View {
 
 // MARK: - Small parts
 
-/// The pane itself. On macOS 26 it's Apple's own Liquid Glass, which bends what's behind it. Before that, the frosted kind every Mac has.
+/// The sheet itself. On macOS 26 it's Apple's own Liquid Glass, which bends what's behind it. Before that, the frosted kind every Mac has.
+/// It's the clear kind of glass. The regular kind darkens itself until hardly any wall comes through, and no tint changes that. The clear kind doesn't darken at all, so there's a layer of shade on it, or white signs would be lost over a white window.
 struct Backing: View {
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Look.round, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Look.sheet, style: .continuous)
         ZStack {
             if Look.posing { shape.fill(Look.grey(0x15161a)) } else { Pour() }
-            if !Backing.liquid { shape.strokeBorder(Look.rim, lineWidth: 1) }
+            if Backing.liquid { shape.fill(Color.black.opacity(0.45)) } else { shape.strokeBorder(Look.rim, lineWidth: 1) }
         }
         .allowsHitTesting(false)
     }
     static var liquid: Bool { if #available(macOS 26.0, *) { return !Look.posing } else { return false } }
 }
-/// The pane's shadow without the pane: whatever would fall underneath is cut away, or it would show through the glass.
+/// The sheet's shadow without the sheet: whatever would fall underneath is cut away, or it would show through the glass.
 struct Shade: View {
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Look.round, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Look.sheet, style: .continuous)
         shape.fill(Color.black)
             .shadow(color: .black.opacity(0.22), radius: 3, y: 1)
             .shadow(color: .black.opacity(0.34), radius: 18, y: 12)
@@ -346,17 +341,16 @@ struct Pour: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
-            glass.style = .regular
-            glass.cornerRadius = Look.round
-            glass.tintColor = NSColor.black.withAlphaComponent(0.56)         // white words have to read over a white window too
+            glass.style = .clear
+            glass.cornerRadius = Look.sheet
             return glass
         }
-        let frost = NSVisualEffectView(), side = Look.round * 2 + 1
+        let frost = NSVisualEffectView(), side = Look.sheet * 2 + 1
         frost.material = .hudWindow
         frost.blendingMode = .behindWindow
         frost.state = .active
-        let mask = NSImage(size: NSSize(width: side, height: side), flipped: false) { NSBezierPath(roundedRect: $0, xRadius: Look.round, yRadius: Look.round).fill(); return true }
-        mask.capInsets = NSEdgeInsets(top: Look.round, left: Look.round, bottom: Look.round, right: Look.round)
+        let mask = NSImage(size: NSSize(width: side, height: side), flipped: false) { NSBezierPath(roundedRect: $0, xRadius: Look.sheet, yRadius: Look.sheet).fill(); return true }
+        mask.capInsets = NSEdgeInsets(top: Look.sheet, left: Look.sheet, bottom: Look.sheet, right: Look.sheet)
         mask.resizingMode = .stretch
         frost.maskImage = mask
         return frost
@@ -364,16 +358,29 @@ struct Pour: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {}
 }
 
-/// A drop on the pane: a little clearer than what it lies on, lit along its edge. The lit one is solid light.
-struct Drop<S: InsettableShape>: ViewModifier {
-    let shape: S, lit: Bool, near: Bool
+/// What a drop lies on: the sheet, or the picture. A well is sunk into the sheet instead, and darker, because the only small words are in it.
+enum Ground { case sheet, well, picture }
+
+/// A drop, lit along its edge: a little clearer than the sheet, or a little darker than the picture. The one that's up, or on, is solid light.
+/// It isn't made of glass itself. Glass on glass turns to mud.
+struct Drop: ViewModifier {
+    let round: CGFloat, lit: Bool, near: Bool, ground: Ground
+    private var fill: Color {
+        switch ground {
+        case .sheet: return .white.opacity(near ? 0.17 : 0.07)
+        case .well: return .black.opacity(near ? 0.12 : 0.28)
+        case .picture: return .black.opacity(near ? 0.62 : 0.42)
+        }
+    }
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: round, style: .circular)
         content
-            .background(shape.fill(lit ? AnyShapeStyle(Look.drop) : AnyShapeStyle(Color.white.opacity(near ? 0.18 : 0.085))))
+            .shadow(color: .black.opacity(lit ? 0 : 0.4), radius: 3)         // so a white sign keeps its edge when it's bright behind the sheet
+            .background(shape.fill(lit ? AnyShapeStyle(Look.drop) : AnyShapeStyle(fill)))
             .overlay(shape.strokeBorder(Look.rim, lineWidth: 1).opacity(lit ? 0 : 1).allowsHitTesting(false))
     }
 }
-extension View { func drop<S: InsettableShape>(_ shape: S, lit: Bool = false, near: Bool = false) -> some View { modifier(Drop(shape: shape, lit: lit, near: near)) } }
+extension View { func drop(_ round: CGFloat, lit: Bool = false, near: Bool = false, on ground: Ground = .sheet) -> some View { modifier(Drop(round: round, lit: lit, near: near, ground: ground)) } }
 
 struct Press: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.scaleEffect(configuration.isPressed ? 0.965 : 1).animation(.spring(response: 0.26, dampingFraction: 0.6), value: configuration.isPressed) }
@@ -381,17 +388,16 @@ struct Press: ButtonStyle {
 
 /// A round drop with a sign in it. It turns white when whatever it stands for is on, and gives a little when you press it.
 struct Orb: ButtonStyle {
-    let lit: Bool
-    var size: CGFloat = 54
-    func makeBody(configuration: Configuration) -> some View { Shell(label: configuration.label, down: configuration.isPressed, lit: lit, size: size) }
+    let lit: Bool, size: CGFloat, ground: Ground
+    func makeBody(configuration: Configuration) -> some View { Shell(label: configuration.label, down: configuration.isPressed, lit: lit, size: size, ground: ground) }
     struct Shell<Label: View>: View {
-        let label: Label, down: Bool, lit: Bool, size: CGFloat
+        let label: Label, down: Bool, lit: Bool, size: CGFloat, ground: Ground
         @Environment(\.isEnabled) private var on
         @State private var near = false
         var body: some View {
             label.foregroundColor(lit ? .black : .white)
                 .frame(width: size, height: size)
-                .drop(Circle(), lit: lit, near: on && (near || down))
+                .drop(size / 2, lit: lit, near: on && (near || down), on: ground)
                 .contentShape(Circle())
                 .opacity(on ? 1 : 0.4)
                 .scaleEffect(down ? 0.92 : 1)

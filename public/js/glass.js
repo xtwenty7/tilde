@@ -37,13 +37,15 @@ export function glass() {
   const grind = async e => {
     const w = e.offsetWidth, h = e.offsetHeight, was = seen.get(e); if (!w || !h || was?.w === w && was?.h === h) return;
     const mine = { w, h, id: was?.id ?? `lens-${++n}`, url: was?.url, filter: was?.filter }; seen.set(e, mine);
-    const big = e.classList.contains("pane"), round = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, rim = big ? 22 : h * .42, push = big ? 64 : 34;
+    const big = e.classList.contains("pane"), round = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, rim = big ? 22 : h * .42, push = big ? 52 : 34;
     const c = el("canvas", { width: w, height: h }); c.getContext("2d").putImageData(new ImageData(bend(w, h, round, rim), w, h), 0, 0);
     const blob = await new Promise(done => c.toBlob(done)); if (!blob || seen.get(e) !== mine) return; const url = URL.createObjectURL(blob), box = { x: 0, y: 0, width: w, height: h };
     const next = s("filter", { id: mine.id, ...box, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" },
-      s("feImage", { href: url, ...box, preserveAspectRatio: "none", result: "bend" }), s("feDisplacementMap", { in: "SourceGraphic", in2: "bend", scale: push, xChannelSelector: "R", yChannelSelector: "G" }));
+      s("feImage", { href: url, ...box, preserveAspectRatio: "none", result: "bend" }), s("feDisplacementMap", { in: "SourceGraphic", in2: "bend", scale: push, xChannelSelector: "R", yChannelSelector: "G" }),
+      /* Chromium's own blur gets thin at the edge of a piece, and what's behind shows through it sharp. So the sheet is blurred in here, and made solid after */
+      ...big ? [s("feGaussianBlur", { stdDeviation: 14 }), s("feComponentTransfer", {}, s("feFuncA", { type: "linear", slope: 0, intercept: 1 }))] : []);
     mine.filter ? mine.filter.replaceWith(next) : shelf.append(next); if (mine.url) URL.revokeObjectURL(mine.url); mine.filter = next; mine.url = url;
-    e.style.backdropFilter = `url(#${mine.id}) blur(${big ? 15 : 3}px) saturate(1.7) brightness(1.12)`;
+    e.style.backdropFilter = `url(#${mine.id}) ${big ? "saturate(1.6)" : "blur(3px) saturate(1.7) brightness(1.12)"}`;
   };
   const sizes = new ResizeObserver(all => { for (const { target } of all) grind(target); }), find = () => { for (const e of document.querySelectorAll(PIECES)) sizes.observe(e); };
   find(); new MutationObserver(find).observe(document.getElementById("list"), { childList: true, subtree: true });
