@@ -144,6 +144,16 @@ await it("everything stops when the tab or window isn't in use, and a save carri
   await size(p, "Half"); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#save")]); assert.ok(d); assert.equal(await p.evaluate(() => document.hasFocus()), false); await p.context().close(); return `${on} frames in 1.5 s with focus, ${off} without`;
 });
 
+await it("an iPhone that says the page has no focus still gets moving wallpapers, and they stop when the tab is hidden", async () => {
+  const p = await page("iphone", { viewport: { width: 402, height: 780 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 2 }); await p.addInitScript(() => { document.hasFocus = () => false; let v = "visible"; Object.defineProperty(document, "visibilityState", { get: () => v }); window.__hide = () => { v = "hidden"; document.dispatchEvent(new Event("visibilitychange")); }; });
+  await p.goto(U + "/"); await p.locator("[data-f=fully-charged]").click(); await wait(p, () => __clip()?.currentTime > .3); await p.locator("#screen").scrollIntoViewIfNeeded(); await wait(p, () => desk.currentTime > .3); await p.evaluate(() => __hide()); await wait(p, () => desk.paused && [film, sharp, grand].every(v => v.paused)); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("a clip that won't play makes way for one that will", async () => {
+  const p = await page("mac", { viewport: { width: 1728, height: 960 }, deviceScaleFactor: 2 }), asked = []; await p.route(/previews\/(big-)?tree-run\.mp4$/, r => { asked.push(r.request().url().split("/").pop()); r.fulfill({ status: 200, contentType: "video/mp4", body: Buffer.alloc(4000, 7) }); });
+  await p.goto(U + "/"); await p.locator("[data-f=tree-run]").evaluate(e => e.click()); await wait(p, () => film.currentTime > .3 && !sharp.classList.contains("on") && !grand.classList.contains("on")); assert.ok(asked.includes("tree-run.mp4")); assert.deepEqual(p.bad, []); await p.context().close(); return asked.join(", then ");
+});
+
 await it("Windows, iPad and iPhone get something they can use, and no dead ends", async () => {
   for (const [dev, o] of [["windows", { viewport: { width: 1536, height: 730 } }], ["ipad", { viewport: { width: 1180, height: 790 }, screen: { width: 1180, height: 820 } }], ["iphone", { viewport: { width: 402, height: 780 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 2 }]]) {
     const p = await page(dev, o); await p.goto(U + "/#deep-pulse"); assert.equal(await p.locator('a[href$=".dmg"]:visible').count(), 0, "no Mac app for " + dev); assert.ok(await p.locator(".pick[aria-expanded=true]+.more .two").isVisible()); await p.keyboard.press("Escape"); assert.ok(await p.locator("#own").isVisible()); await p.locator("#eight [data-s=tree-run]").click(); await wait(p, () => desk.poster.includes("tree-run"));

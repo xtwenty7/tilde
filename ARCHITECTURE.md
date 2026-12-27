@@ -45,7 +45,7 @@ A 48-megapixel phone photo fits. The tests throw 20,000 damaged files at the par
 - The policy starts from `default-src 'none'` and allows only this site's own files, plus `blob:` for pictures and video made on the page. No inline script or style, no other hosts, no framing, no forms.
 - A file name is only used to name the download, cut down to letters, digits, spaces, `-` and `_`.
 - There are no cookies, no accounts, no analytics and no third-party scripts. Fonts are hosted here.
-- Animation stops when the tab is hidden or the window loses focus. Saving a video carries on.
+- Animation stops when the tab is hidden or the window loses focus. On a phone or tablet only the first counts, because Safari there often says a page has no focus while you're looking at it. Saving a video carries on.
 
 HSTS can't be preloaded on a workers.dev address. Do that once there's a domain.
 

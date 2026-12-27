@@ -9,10 +9,12 @@ export const tall = !isMac && Math.min(screen.width, screen.height) < 600;
 
 /**
  * Battery: the page is "awake" only while its tab is showing and its window has focus.
+ * A phone or a tablet shows one page at a time, so there it's enough to be showing. Safari on an iPhone says a page has no focus until you've touched it, and sometimes after.
  * Everything that moves asks awake() first and is told when it changes. Saving a video doesn't: it carries on.
  */
 const told = new Set(); let was = false;
-export const awake = () => document.visibilityState === "visible" && document.hasFocus();
+const handheld = /iPhone|iPad|Android/.test(device);
+export const awake = () => document.visibilityState === "visible" && (handheld || document.hasFocus());
 export const onAwake = f => { told.add(f); };
 const check = () => { const is = awake(); if (is !== was) { was = is; for (const f of told) f(is); } };
 was = awake();

@@ -26,9 +26,9 @@ const play = () => { const go = moving() && now !== "make" && !(ringed && now ==
    They are never shared, so on a slow connection one wallpaper can't be left standing in for another */
 const pictures = Object.fromEntries(SCENES.map(s => [s.slug, el("div", {}, el("img", { src: `previews/tiny-${s.slug}.webp`, alt: "" }))]));
 /* small letters turn to mush when they're stretched, so how sharp a picture has to be depends on the screen it's for. A slow connection, or one that's asked us to go easy, gets the smaller clip */
-const phone = () => innerWidth <= 640, wide = !phone() && innerWidth * (devicePixelRatio || 1) > 1700 && !navigator.connection?.saveData, hevc = !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"'); let quick = true;
-const best = f => wide && hevc && quick ? "big-" + f : f;
-const timed = url => { const t = performance.getEntriesByName(url)[0]; if (t?.transferSize > 1e5) quick = t.encodedBodySize / Math.max(1, t.responseEnd - t.responseStart) > 1000; };         // bytes in a millisecond
+const phone = () => innerWidth <= 640, wide = !phone() && innerWidth * (devicePixelRatio || 1) > 1700 && !navigator.connection?.saveData, hevc = !!film.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"'); let quick = true, poor = false;
+const best = f => wide && hevc && quick && !poor ? "big-" + f : f;
+const timed = url => { const t = performance.getEntriesByName(url)[0]; if (t?.transferSize > 1e5) quick = t.encodedBodySize / Math.max(1, t.responseEnd - t.responseStart) > 3000; };         // bytes in a millisecond
 const picture = f => { const box = pictures[f]; return box.ready ??= new Promise(done => { const i = el("img", { alt: "" }); i.onload = () => { timed(i.src); i.classList.add("here"); done(); }; i.onerror = () => { i.remove(); delete box.ready; done(); }; i.src = `previews/${wide ? "big-" : ""}${f}.webp`; box.append(i); }); };
 
 /* Safari won't play a video from a host that can't send part of a file, so each clip is fetched whole, then played.
@@ -39,13 +39,21 @@ const clip = (f, keep = false) => {
   return c.url ??= fetch(`previews/${f}.mp4`, { signal: c.stop.signal }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { c.here = true; return URL.createObjectURL(b); }).catch(() => { if (clips[f] === c) delete clips[f]; return `previews/${f}.mp4`; });
 };
 const leave = () => { take++; for (const [f, c] of Object.entries(clips)) if (!c.here && !c.keep) { delete clips[f]; c.stop.abort(); } };
-/* lay a clip over the one that's running, joining in at the same moment */
+/* a clip that won't play goes away again, and the one under it, or the still, takes over */
+const letGo = v => { if (!v.getAttribute("src")) return; if (v === grand) poor = true; v.classList.remove("on"); v.removeAttribute("src"); v.load(); play(); };
+for (const v of layers) v.addEventListener("error", () => letGo(v));
+/* a browser saving its battery may refuse to start a clip by itself, but not when you've just touched the page */
+for (const e of ["click", "touchend", "keydown"]) addEventListener(e, () => { play(); desk.play(); }, { passive: true });
+/* lay a clip over the one that's running, joining in at the same moment. The one under it runs until the new one is ready, however long that takes */
+const heard = (v, e, ms) => Promise.race([new Promise(r => v.addEventListener(e, () => r(true), { once: true })), rest(ms)]);
 const join = async (v, f, over) => {
-  const u = await clip(f); if (over()) return; const under = top(), next = e => new Promise(r => v.addEventListener(e, r, { once: true })); v.src = u;
-  if (under.src && under !== v) { await next("loadedmetadata"); if (over()) return; const there = next("seeked"); under.pause(); v.currentTime = under.currentTime; await there; if (over()) return; }
+  const u = await clip(f); if (over()) return; const under = top(), on = under.src && under !== v; v.src = u;
+  if (on) { await heard(v, "loadedmetadata", 9000); if (over() || !v.getAttribute("src")) return; const there = heard(v, "seeked", 1500); v.currentTime = under.currentTime + .04; await there; if (over() || !v.getAttribute("src")) return; }
   v.classList.add("on"); play();
+  /* it's all here already, so it should start at once. If it hasn't in six seconds, it never will */
+  await heard(v, "loadeddata", 6000); if (!over() && v.readyState < 2 && moving() && v.src === u) letGo(v);
 };
-const big = () => (held || stage.classList.contains("alone")) && !phone() && hevc;
+const big = () => (held || stage.classList.contains("alone")) && !phone() && hevc && !poor;
 /* on a computer the still holds, perfectly sharp, until a clip as sharp as the screen is here. You never see it get worse. A phone starts with the light clip, so it moves as soon as it can */
 const roll = async f => {
   const mine = ++take, over = () => mine !== take;
@@ -55,8 +63,9 @@ const roll = async f => {
     if (!clips[first]?.here && !held && now !== HOME.slug) { await rest(420); while (leaving && !over()) await rest(60); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
     if (phone()) { const u = await clip(first); if (over()) return; film.src = u; play(); if (!stage.classList.contains("alone")) { await rest(900); if (over()) return; } }
   }
-  if (name !== f) { if (!grand.src) await join(grand, name, over); return; }
-  if (!sharp.src) await join(sharp, f, over); if (!over()) grow(f);
+  if (name !== f) { if (!grand.src) await join(grand, name, over); if (over() || grand.getAttribute("src")) return; }        // and if it can't play the sharpest, the next one down
+  if (!sharp.src) await join(sharp, f, over); if (over()) return; if (sharp.getAttribute("src")) return grow(f);
+  if (!film.src) { const u = await clip("light-" + f); if (!over()) { film.src = u; play(); } }
 };
 const grow = f => { const mine = take; if (big() && !grand.src && top().src) join(grand, "big-" + f, () => mine !== take); };
 
