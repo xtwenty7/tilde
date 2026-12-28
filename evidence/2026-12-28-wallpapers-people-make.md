@@ -20,10 +20,10 @@ This is how much the picture changes at that edge while the still doesn't, at it
 
 | | Before | Now |
 | --- | --- | --- |
-| Twelve pictures, with rain | 14 to 79% | 7 to 11% |
+| Twelve test pictures, with rain | 14 to 79% | 7 to 11% |
 | Ripple, on four of them | 47 to 66% | 6 to 10% |
 | Quiet, on three of them | 50 to 73% | 7 to 9% |
-| The owner's own two, from a real Mac | 5% and 47% | not made again yet |
+| The owner's own, saved on a real Mac: two before, three new ones after | 5% and 47% | 6, 13 and 14% |
 | Our own eight, to compare with | | 2 to 30% |
 
 The white wall and the black picture come out as rain on black, and had nothing to show at that edge: 8% before.
@@ -40,7 +40,7 @@ Now the light keeps still near those two places and comes alive further out. It'
 
 - A video that didn't come from the maker plays on the lock screen as it is. If a lot moves near the clock, you'll see the edge.
 - Wallpapers made before today keep the old light. Make them again and they're smooth.
-- All of this was measured from pictures. Nobody has looked at a new one on a locked Mac yet: that's number 21 in [the list](../tests/BY_HAND.md).
+- It was seen on one Mac, a 16-inch MacBook Pro with macOS 26.7: that's number 21 in [the list](../tests/BY_HAND.md). The other screen sizes were only measured.
 
 ## How we know it stays fixed
 

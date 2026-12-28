@@ -22,7 +22,7 @@ Switch on "alive on the lock screen" first. Lock with ctrl + cmd + Q.
 | 11 | Run `python3 tests/fake_lock.py`. It tells every program the Mac is locked when it isn't | Do nothing, and write down that it asked macOS. On 1.6 and before, the script says FAIL | **Fail,** 1.6 on macOS 26.7, 25 December 2026, by the owner: it made its windows, then took them down. **Pass,** 1.6.1, a minute later. [Details](../evidence/2026-12-25-lock-screen-review.md) |
 | 12 | In System Settings, Battery, set Low Power Mode to "only on battery". With the charger in, lock. When the wallpaper moves, pull the charger out, then put it back | Freeze within a few seconds, then move again. `Tilde --desktops` says "holding still" and "moving again" | **Not tested** |
 | 13 | In System Settings, Lock Screen, switch on "show message when locked" and write three long sentences. Lock | Leave every word readable, with none of the wallpaper over it | **Not tested** |
-| 20 | Hang each of the eight and lock. Watch the edge round the clock and the password for ten seconds | Look like one picture. Nothing cut in half, doubled, or moving on one side of the edge and still on the other | **Fail,** 1.7.1 on macOS 26.7, 26 December 2026, by the owner, who filmed four of them: "lock screen is showing clear issues with these 4". The desktop's film was playing there. 1.8 has a film for the lock screen for each one. The owner locked it four times that evening and released it |
+| 20 | Hang each of the eight and lock. Watch the edge round the clock and the password for ten seconds | Look like one picture. Nothing cut in half, doubled, or moving on one side of the edge and still on the other | **Fail,** 1.7.1 on macOS 26.7, 26 December 2026, by the owner, who filmed four of them: "lock screen is showing clear issues with these 4". The desktop's film was playing there. 1.8 has a film for the lock screen for each one. The owner locked it four times that evening and released it. **1.8.2: pass** for tree run, 28 December 2026, by the owner: in 1.8 its eggs hung in the air there and bumped into each other, so they were drawn again |
 
 ## The app
 
@@ -49,7 +49,7 @@ Have a wallpaper up, and don't touch the ~ menu when you're back until you've lo
 
 | # | Do this | It should | What you saw |
 | --- | --- | --- | --- |
-| 21 | Make a wallpaper with "snap your own" from a bright photo. Drop it on the ~. Look at the desktop for 20 seconds, then lock with control + command + Q and look for 20 more | Loop without a jump. On the lock screen, show no patch round the clock or the password that's lighter or darker than the rest. [What this is about](../evidence/2026-12-28-wallpapers-people-make.md) | **Not tested** |
+| 21 | Make a wallpaper with "snap your own" from a bright photo. Drop it on the ~. Look at the desktop for 20 seconds, then lock with control + command + Q and look for 20 more | Loop without a jump. On the lock screen, show no patch round the clock or the password that's lighter or darker than the rest. [What this is about](../evidence/2026-12-28-wallpapers-people-make.md) | **Pass,** 1.8.2 on macOS 26.7, 28 December 2026, by the owner, who made three and says they look right on the desktop and on the lock screen. Measured afterwards, the picture changes by 6, 14 and 13% at the edge round the clock, where the old maker went up to 79% |
 
 ## The site
 
