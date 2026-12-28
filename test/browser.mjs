@@ -41,14 +41,14 @@ await it("every scene opens and plays, and nothing breaks the policy", async () 
 
 await it("on a slow connection, no wallpaper is ever shown under another one's name", async () => {
   const p = await page("mac"), held = [], asked = []; let shut = true;
-  await p.route(/previews\/(?!tiny-|peek-).*\.(webp|mp4)$/, r => { const f = r.request().url().split("/").pop(); asked.push(f); if (shut && !f.includes("last-light")) held.push(r); else r.continue(); }); const stopped = []; p.on("requestfailed", r => stopped.push(r.url().split("/").pop()));
+  await p.route(/previews\/(?!tiny-|peek-).*\.(webp|mp4)$/, r => { const f = r.request().url().split("/").pop(); asked.push(f); if (shut && !f.includes("last-light")) held.push(r); else r.continue(); }); const stopped = []; p.on("requestfailed", r => { if (!r.url().startsWith("blob:")) stopped.push(r.url().split("/").pop()); });
   await p.goto(U + "/#last-light"); await wait(p, () => sharp.currentTime > 0 && sharp.classList.contains("on"));                                       // the black hole is up and running
   for (const f of ["deep-pulse", "slow-ride", "no-stops"]) {
     await p.evaluate(f => { document.querySelector(`.pick[data-f=${f}]`).click(); }, f); await wait(p, f => still.innerHTML.includes("tiny-" + f) && still.querySelector("img").naturalWidth > 0, f);
-    assert.deepEqual(await p.evaluate(() => [film.src, sharp.src, sharp.classList.contains("on"), film.poster, still.querySelectorAll("img").length, /last-light/.test(plate.innerHTML)]), ["", "", false, "", 2, false], f); await p.waitForTimeout(200); assert.ok(asked.includes(`${f}.mp4`)); assert.ok(!asked.includes(`light-${f}.mp4`) || asked.indexOf(`light-${f}.mp4`) > asked.indexOf(`${f}.mp4`), "on a computer the small clip only fills the wait");
+    assert.deepEqual(await p.evaluate(() => [film.src, sharp.src, sharp.classList.contains("on"), film.poster, still.querySelectorAll("img").length, /last-light/.test(plate.innerHTML)]), ["", "", false, "", 2, false], f); await p.waitForTimeout(200); assert.ok(asked.includes(`light-${f}.mp4`)); assert.ok(!asked.includes(`${f}.mp4`), "the sharp one waits for the light one");
   }
-  await p.waitForTimeout(200); assert.ok(stopped.includes("deep-pulse.mp4") && stopped.includes("slow-ride.mp4"), "looking away stops a download"); assert.ok(!stopped.includes("no-stops.mp4"));
-  shut = false; for (const r of held) await r.continue().catch(() => {}); await wait(p, () => sharp.classList.contains("on") && film.paused && !sharp.paused && still.querySelector(".here"));
+  await p.waitForTimeout(200); assert.deepEqual(stopped, [], "what has been started is left to finish");
+  shut = false; for (const r of held) await r.continue().catch(() => {}); await wait(p, () => sharp.classList.contains("on") && film.paused && !sharp.paused && still.querySelector(".here")); assert.ok(!asked.includes("deep-pulse.mp4") && !asked.includes("slow-ride.mp4"), "nobody stayed for those");
   await p.locator("#screen").scrollIntoViewIfNeeded(); await p.locator("#eight [data-s=rich-soil]").hover(); assert.match(await p.evaluate(() => peek.src), /peek-rich-soil/); assert.equal(await p.locator("#peek").count(), 1); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
@@ -66,6 +66,13 @@ await it("a sharp screen gets the sharp still and the sharp clip, and a slow lin
 await it("what you open moves soon, even while the sharp clip is still on its way, and nothing jumps when it comes", async () => {
   const p = await page("mac"); await p.route("**/previews/tree-run.mp4", async r => { await new Promise(d => setTimeout(d, 7000)); r.continue(); }); await p.goto(U + "/"); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector(".pick[data-f=tree-run]").click());
   await wait(p, () => film.currentTime > .3 && !film.paused && !sharp.classList.contains("on")); await wait(p, () => sharp.classList.contains("on") && !sharp.paused); const apart = await p.evaluate(() => Math.abs(sharp.currentTime - film.currentTime)); assert.ok(apart < 1, `they're ${apart} s apart`); assert.ok(await p.evaluate(() => film.paused)); assert.deepEqual(p.bad, []); await p.context().close();
+});
+
+await it("clicking through all eight in a hurry drops nothing, asks for nothing twice, and has two sharp clips on their way at most", async () => {
+  const p = await page("mac"), names = ["tree-run", "slow-ride", "deep-pulse", "fully-charged", "rich-soil", "look-closer", "last-light", "no-stops"], asked = [], dropped = []; let on = 0, most = 0; p.on("requestfailed", r => { if (!r.url().startsWith("blob:")) dropped.push(r.url()); });
+  await p.route(/previews\/(light-)?[a-z-]+\.mp4$/, async r => { const f = r.request().url().split("/").pop(), sharp = !f.startsWith("light-"); asked.push(f); if (sharp) most = Math.max(most, ++on); await new Promise(d => setTimeout(d, sharp ? 2500 : 60)); await r.continue().catch(() => {}); if (sharp) on--; });
+  await p.goto(U + "/"); await p.waitForTimeout(500); for (const f of [...names, ...names]) { await p.evaluate(f => document.querySelector(`.pick[data-f=${f}]`).click(), f); await p.waitForTimeout(500); }
+  await wait(p, () => document.querySelector(".pick[aria-expanded=true]")?.dataset.f === "no-stops" && sharp.classList.contains("on") && !sharp.paused); assert.deepEqual(dropped, []); assert.equal(new Set(asked).size, asked.length, asked.join(" ")); assert.ok(most <= 2, `${most} at once`); assert.deepEqual(p.bad, []); await p.context().close(); return `${asked.length} asked for, ${most} sharp at once`;
 });
 
 await it("a cube that drifts under a still mouse doesn't take over a wallpaper you've picked. A mouse that moves does", async () => {
@@ -176,6 +183,19 @@ await it("the maker keeps working: size choice, cancel, back, letters, paused", 
   await p.click("#save"); await wait(p, () => /Drawing [1-9]/.test(document.getElementById("save").textContent)); await p.click("#stop"); await wait(p, () => /^Download \d/.test(document.getElementById("save").textContent)); await p.click("#back"); assert.ok(await p.locator("#own").isVisible()); assert.equal(await p.evaluate(() => location.hash), ""); assert.deepEqual(p.bad, []); await p.context().close();
 });
 
+await it("a wallpaper you make has a steady light round the clock and the password, and a moving one further out", async () => {
+  const p = await page("mac"); await p.goto(U + "/#make"); const far = [];
+  for (const motion of ["rain", "ripple", "quiet"]) {
+    const [clock, door, sides, middle] = await p.evaluate(async motion => {
+      const lab = await import("/js/bits.js"); await lab.ready(); const W = 1728, H = 1116, c = Object.assign(document.createElement("canvas"), { width: 800, height: 516 }), g = c.getContext("2d"); const s = g.createLinearGradient(0, 0, 800, 516); s.addColorStop(0, "#777"); s.addColorStop(1, "#ccc"); g.fillStyle = s; g.fillRect(0, 0, 800, 516); g.fillStyle = "#333"; for (let i = 0; i < 9; i++) g.fillRect(40 + i * 86, 60 + i % 3 * 130, 40, 120);
+      const cv = document.createElement("canvas"), b = new lab.Bits(cv); b.picture(lab.read(c, 800, 516)); b.note(""); b.size(W, H, 131, W, H); const small = Object.assign(document.createElement("canvas"), { width: 48, height: 31 }), x = small.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high";
+      const shot = t => { b.draw(t, { zoom: 1.002, x: .5, y: .5, light: 0, depth: 1, letters: false, colour: false, motion }); x.drawImage(cv, 0, 0, 48, 31); return x.getImageData(0, 0, 48, 31).data; };
+      const all = [0, .1, .25, .4, .5, .75].map(shot), change = (x0, y0, x1, y1) => { const mean = d => { let s = 0; for (let y = y0; y < y1; y++) for (let k = x0; k < x1; k++) s += d[(y * 48 + k) * 4 + 1]; return s; }, m = all.map(mean); return (Math.max(...m) - Math.min(...m)) / Math.max(1, Math.max(...m)); };
+      b.free(); return [change(16, 1, 32, 8), change(16, 22, 32, 30), Math.max(change(1, 8, 7, 20), change(41, 8, 47, 20)), change(20, 13, 28, 18)];
+    }, motion); assert.ok(clock < .12 && door < .12, `${motion}: round the clock ${clock}, round the password ${door}`); assert.ok(sides > .25, `${motion}: at the sides ${sides}`); far.push(`${motion} ${Math.round(100 * Math.max(clock, door))}% there, ${Math.round(100 * sides)}% at the sides, ${Math.round(100 * middle)}% in the middle`);
+  } await p.context().close(); return far.join("; ");
+});
+
 await it("a picture can be taken away again, and the next one starts clean", async () => {
   const p = await page("mac"); await p.goto(U + "/#make"); await wait(p, () => !drop.hidden); assert.ok(await p.locator("#drop").isVisible()); assert.ok(!await p.locator("#knobs").isVisible()); assert.ok(!await p.locator("#remove").isVisible());
   await pick(p, fix("gps.jpg"), DONE); assert.ok(!await p.locator("#drop").isVisible()); assert.ok(await p.locator("#save").isVisible()); await p.locator("[name=depth]").fill("90"); await p.click("#remove");
@@ -231,16 +251,19 @@ await it("the ring slows for the pointer, shows what you point at, and works fro
 });
 
 await it("the hand snaps its fingers, and the digits land on the next screen's window", async () => {
-  const p = await page("mac", { viewport: { width: 1270, height: 728 } }), at = () => p.evaluate(() => [location.hash, stage.classList.contains("making"), orbit.classList.contains("fly")]), home = () => wait(p, () => !stage.classList.contains("making") && stage.classList.contains("lit")); await p.goto(U); await home(); await p.waitForTimeout(500);
-  await p.click("#own"); await wait(p, () => orbit.classList.contains("fly")); assert.deepEqual(await at(), ["#make", true, true], "the next screen is there while the digits are still flying"); assert.ok(await p.evaluate(() => { const r = eclipse.getBoundingClientRect(); return r.width > 300 && Math.abs(r.width - r.height) < 1; }), "and the sun they land on is round"); assert.equal(await p.evaluate(() => getComputedStyle(orbit).pointerEvents), "none"); await wait(p, () => !orbit.classList.contains("fly")); assert.equal(await p.evaluate(() => orbit.style.length), 0, "it cleans up after itself"); assert.ok(await p.locator("#drop").isVisible());
+  const p = await page("mac", { viewport: { width: 1270, height: 728 } }), at = () => p.evaluate(() => [location.hash, stage.classList.contains("making"), orbit.classList.contains("fly")]), home = () => wait(p, () => !stage.classList.contains("making") && stage.classList.contains("lit"));
+  /* the flight is short, so the page itself catches the moment it starts, does something then if it's told to, and notes how things stood */
+  const mid = act => p.evaluate(act => { window.__mid = new Promise(done => { const o = new MutationObserver(() => { if (!orbit.classList.contains("fly")) return; o.disconnect(); if (act) document.getElementById(act).click(); const r = eclipse.getBoundingClientRect(); done({ at: [location.hash, stage.classList.contains("making"), orbit.classList.contains("fly")], round: r.width > 300 && Math.abs(r.width - r.height) < 1, through: getComputedStyle(orbit).pointerEvents }); }); o.observe(orbit, { attributes: true, attributeFilter: ["class"] }); }); }, act), caught = () => p.evaluate(() => window.__mid);
+  await p.goto(U); await home(); await p.waitForTimeout(500);
+  await mid(); await p.click("#own"); assert.deepEqual(await caught(), { at: ["#make", true, true], round: true, through: "none" }, "the next screen is there while the digits are still flying, the sun they land on is round, and clicks go through them"); await wait(p, () => !orbit.classList.contains("fly")); assert.equal(await p.evaluate(() => orbit.style.length), 0, "it cleans up after itself"); assert.ok(await p.locator("#drop").isVisible());
   /* the browser's own Back button returns to the wall, and the hand is ready again */
   await p.goBack(); await home(); assert.deepEqual(await at(), ["", false, false]); await p.waitForTimeout(400); assert.ok(await p.evaluate(() => { const r = orbit.getBoundingClientRect(); return r.height === orbit.parentNode.clientHeight && Math.abs(orbit.width / orbit.height - r.width / r.height) < .02; }), "the canvas fits its frame again");
   /* the hand itself is a button too: it tightens under the pointer, and the empty sky isn't one */
   const palm = await p.evaluate(() => { const r = orbit.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * .33]; }); await p.mouse.move(...palm, { steps: 4 }); await wait(p, () => stage.classList.contains("ready")); await p.mouse.move(320, 150); await wait(p, () => !stage.classList.contains("ready")); await p.mouse.click(320, 150); await p.waitForTimeout(400); assert.deepEqual(await at(), ["", false, false]); await p.mouse.click(...palm); await wait(p, () => stage.classList.contains("making")); await p.click("#back"); await home();
   /* going back half-way through is fine */
-  await p.click("#own"); await wait(p, () => orbit.classList.contains("fly")); await p.evaluate(() => back.click()); assert.deepEqual(await at(), ["", false, false]); await p.waitForTimeout(500); assert.ok(await p.locator("#own").isVisible());
+  await mid("back"); await p.click("#own"); assert.deepEqual((await caught()).at, ["", false, false]); await p.waitForTimeout(500); assert.ok(await p.locator("#own").isVisible());
   /* hold everything still half-way through a snap and it still lands */
-  await p.click("#own"); await wait(p, () => orbit.classList.contains("fly")); await p.evaluate(() => motion.click()); await p.waitForTimeout(80); assert.deepEqual(await at(), ["#make", true, true], "it isn't cut off"); await wait(p, () => !orbit.classList.contains("fly")); assert.equal(await p.evaluate(() => orbit.style.length), 0); await p.click("#back"); await home();
+  await mid("motion"); await p.click("#own"); assert.deepEqual((await caught()).at, ["#make", true, true], "it isn't cut off"); await wait(p, () => !orbit.classList.contains("fly")); assert.equal(await p.evaluate(() => orbit.style.length), 0); await p.click("#back"); await home();
   /* held still, the hand can't be pressed and never snaps. The button is the only way in, and it just opens */
   await p.mouse.move(...palm, { steps: 4 }); await p.waitForTimeout(500); assert.ok(!await p.evaluate(() => stage.classList.contains("ready"))); await p.mouse.click(...palm); await p.waitForTimeout(500); assert.deepEqual(await at(), ["", false, false], "a hand that isn't moving can't snap");
   await p.click("#motion"); await p.mouse.move(...palm, { steps: 4 }); await wait(p, () => stage.classList.contains("ready")); await p.evaluate(() => motion.click()); await p.waitForTimeout(200); assert.ok(!await p.evaluate(() => stage.classList.contains("ready")), "it lets go of the pointer when everything stops");

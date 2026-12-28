@@ -48,6 +48,15 @@ Two things it would tighten, which aren't holes:
 - 4 changes what "locked" means, so the first question was whether the lock screen still works. It does: the owner locked 1.7.1 with four of the wallpapers and filmed them. All four moved, with the clock and the password box clear. That it keeps quiet while someone else is at the screen hasn't been seen.
 - 3 has only been read. `npm test` checks that the code is there, not that it works.
 
+## Then it sent patches
+
+On 28 December neigh sayer handed over its own fixes for all eight, written against 1.7. By then 1.8 was out, with the table above in it. We compared the two line by line:
+
+- Its fixes for 1 to 5 do the same job as ours. For 4 it treats "macOS doesn't say whose turn it is" as "not yours". We kept ours, because a wrong guess there would switch the lock screen off for everyone.
+- For 5 it leaves the "this may bring me down" note again with every new player, and for 6 it gives up after four tries. We kept ours, for the reasons in the table: after a long sleep, giving up is the very bug that started this.
+- 7 can't happen, so nothing was changed.
+- For 8 it wrote a test that no picture carries such a label. We didn't have one. Now we do, for every picture and film in the repository.
+
 ## Not tested yet
 
 - [ ] That a video of your own is still there after three crashes in a row

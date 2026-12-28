@@ -32,13 +32,12 @@ const timed = url => { const t = performance.getEntriesByName(url)[0]; if (t?.tr
 const picture = f => { const box = pictures[f]; return box.ready ??= new Promise(done => { const i = el("img", { alt: "" }); i.onload = () => { timed(i.src); i.classList.add("here"); done(); }; i.onerror = () => { i.remove(); delete box.ready; done(); }; i.src = `previews/${wide ? "big-" : ""}${f}.webp`; box.append(i); }); };
 
 /* Safari won't play a video from a host that can't send part of a file, so each clip is fetched whole, then played.
-   Look away before it's here and the download stops, so the next one gets the whole connection. The desktop further down keeps the ones it asked for */
+   What has been started is always left to finish, even if you've looked away. Safari's connection to the site can jam until it's quit, and dropping downloads half-way is the likely reason.
+   So the light clip goes first, a sharp one is only asked for if you stay, and no more than two of those are on their way at once. Whatever comes is kept */
 const clips = {};
-const clip = (f, keep = false) => {
-  const c = clips[f] ??= { stop: new AbortController() }; c.keep ||= keep;
-  return c.url ??= fetch(`previews/${f}.mp4`, { signal: c.stop.signal }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { c.here = true; return URL.createObjectURL(b); }).catch(() => { if (clips[f] === c) delete clips[f]; return `previews/${f}.mp4`; });
-};
-const leave = () => { take++; for (const [f, c] of Object.entries(clips)) if (!c.here && !c.keep) { delete clips[f]; c.stop.abort(); } };
+const clip = f => (clips[f] ??= { at: performance.now() }).url ??= fetch(`previews/${f}.mp4`).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { clips[f].here = true; return URL.createObjectURL(b); }).catch(() => { delete clips[f]; return `previews/${f}.mp4`; });
+const coming = () => Object.entries(clips).filter(([f, c]) => !c.here && !f.startsWith("light-") && performance.now() - c.at < 2e4).length;
+const leave = () => { take++; };
 /* a clip that won't play goes away again, and the one under it, or the still, takes over */
 const letGo = v => { if (!v.getAttribute("src")) return; if (v === grand) poor = true; v.classList.remove("on"); v.removeAttribute("src"); v.load(); play(); };
 for (const v of layers) v.addEventListener("error", () => letGo(v));
@@ -47,6 +46,7 @@ for (const e of ["click", "touchend", "keydown"]) addEventListener(e, () => { pl
 /* lay a clip over the one that's running, joining in at the same moment. The one under it runs until the new one is ready, however long that takes */
 const heard = (v, e, ms) => Promise.race([new Promise(r => v.addEventListener(e, () => r(true), { once: true })), rest(ms)]);
 const join = async (v, f, over) => {
+  while (!clips[f] && coming() > 1) { await rest(100); if (over()) return; }
   const u = await clip(f); if (over()) return; const under = top(), on = under.src && under !== v; v.src = u;
   if (on) { await heard(v, "loadedmetadata", 9000); if (over() || !v.getAttribute("src")) return; const there = heard(v, "seeked", 1500); v.currentTime = under.currentTime + .04; await there; if (over() || !v.getAttribute("src")) return; }
   v.classList.add("on"); play();
@@ -54,17 +54,15 @@ const join = async (v, f, over) => {
   await heard(v, "loadeddata", 6000); if (!over() && v.readyState < 2 && moving() && v.src === u) letGo(v);
 };
 const big = () => (held || stage.classList.contains("alone")) && !phone() && hevc && !poor;
-/* a sharp clip has to be here whole before Safari will play it, and that can take five seconds. If it isn't here in a quarter of one, the light clip is fetched as well and runs until it is, so what you open always moves soon */
-const meanwhile = async (f, over) => { await rest(250); if (over() || top().src) return; const u = await clip("light-" + f); if (over() || top().src) return; film.src = u; play(); };
-/* the still comes first, then the clip that's as sharp as the screen. A phone starts with the light one, always */
+/* the still comes first, then the light clip, which is here in a moment, so what you open always moves soon. The clip that's as sharp as the screen takes over from it */
 const roll = async f => {
   const mine = ++take, over = () => mine !== take;
   if (wide) { let here = false; await Promise.race([picture(f).then(() => { here = true; }), rest(1500)]); if (over()) return; if (!here) quick = false; }       // the still first: it's what you're looking at, and it shows how fast the line is
-  const name = best(f), first = phone() ? "light-" + f : name;
+  const name = best(f), first = "light-" + f;
   if (!clips[name]?.here) {
     if (!clips[first]?.here && !held && now !== HOME.slug) { await rest(420); while (leaving && !over()) await rest(60); if (over()) return; }        // a glance costs nothing: a clip is only fetched for someone who stays
-    if (phone()) { const u = await clip(first); if (over()) return; film.src = u; play(); if (!stage.classList.contains("alone")) { await rest(900); if (over()) return; } }
-    else meanwhile(f, over);
+    const u = await clip(first); if (over()) return; if (!top().src) { film.src = u; play(); }
+    if (!stage.classList.contains("alone")) { await rest(phone() ? 900 : held ? 0 : 500); if (over()) return; }
   }
   if (name !== f) { if (!grand.src) await join(grand, name, over); if (over() || grand.getAttribute("src")) return; }        // and if it can't play the sharpest, the next one down
   if (!sharp.src) await join(sharp, f, over); if (over()) return; if (sharp.getAttribute("src")) return grow(f);
@@ -156,7 +154,7 @@ new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observ
 new ResizeObserver(() => { if (now) { hero.fit(); frame(); } }).observe(lens.parentNode);
 hero.start(); glass();
 
-setup({ clip: f => clip(best(f), true), still: f => `previews/${wide ? "big-" : ""}${f}.webp`, calm: () => paused || !awake() });
+setup({ clip: f => clip(best(f)), still: f => `previews/${wide ? "big-" : ""}${f}.webp`, calm: () => paused || !awake() });
 const go = () => { const h = location.hash.slice(1); if (!h || h === "make" || find(h)) { held = !!find(h); show(h); if (held) desk.scene(find(h)); } };
 const at = location.hash.slice(1); at === "make" || find(at) ? go() : show(""); settle(); addEventListener("hashchange", go);
 

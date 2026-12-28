@@ -44,6 +44,27 @@ def naps():
     return [f"{line[1]}  {line[3].split()[0].replace('DarkWake', 'dark wake').lower()}" for line in lines]
 
 
+def verdict(lines):
+    """What the notes say about the last time you came back. It's the first look after the sleep that counts, not the ones after you've had a hand in it."""
+    looks = [n for n, line in enumerate(lines) if re.search(r"(you're back|put up what you had): ", line)]
+    if not looks:
+        return "It hasn't said how it came back yet. Lock and unlock, or restart, then run this again."
+    from_ = max((n for n, line in enumerate(lines) if "awake after" in line or "put up what you had" in line), default=looks[-1])
+    first = next((n for n in looks if n >= from_), None)
+    if first is None:
+        return "It woke, but it hasn't said how you found it. Lock and unlock, then run this again."
+    nap = re.search(r"awake after (\d+) min", lines[from_])
+    slept = f" after {nap.group(1)} minutes asleep" if nap else ""
+    later = next((lines[n].split()[0] for n in looks if n > first and lines[n].endswith("moving")), None)
+    if lines[first].endswith(": moving"):
+        return f"PASS{slept}, by its own word. Is it moving on your screen too?"
+    if "stopped" in lines[first]:
+        return f"It had stopped when you got back{slept}. If \"moving again\" comes after that, tilde fixed it. If it doesn't, that's a FAIL."
+    if lines[first].endswith("holding still"):
+        return f"Not a fair test: you had it on pause when you came back{slept}, so it wasn't meant to move." + (f" It did move once you let it go ({later})." if later else "") + "\nTo test it, leave it playing when you shut the lid."
+    return f"Not a fair test: it wasn't meant to be moving when you came back{slept}. Close or move what's in front of it, and look again."
+
+
 def look():
     boot, at = started()
     if boot:
@@ -60,16 +81,7 @@ def look():
     print("\nWhat it wrote down, newest last:")
     for line in lines[-16:] or ["nothing yet"]:
         print(f"  {line}")
-    last = next((line for line in reversed(lines) if re.search(r"(you're back|put up what you had): ", line)), "")
-    print()
-    if not last:
-        print("It hasn't said how it came back yet. Lock and unlock, or restart, then run this again.")
-    elif last.endswith("moving"):
-        print("PASS, by its own word. Is it moving on your screen too?")
-    elif "stopped" in last:
-        print("It had stopped when you got back. If \"moving again\" comes after that, tilde fixed it. If it doesn't, that's a FAIL.")
-    else:
-        print("It wasn't meant to be moving just then, so this wasn't a fair test. Close or move what's in front of it, and look again.")
+    print("\n" + verdict(lines))
 
 
 def broken():

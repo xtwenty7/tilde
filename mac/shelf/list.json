@@ -2,11 +2,11 @@
   {
     "slug": "tree-run",
     "name": "tree run",
-    "sha256": "8f587dcca0988483cf36ecbb56cc81e9509f3b6c5da3418e2dd41f46885c7fe5",
-    "bytes": 7334317,
+    "sha256": "22101ab27c115a443bfb48f94efeda1ccb5b8b8cff2318288d1433b4239d22a7",
+    "bytes": 7655019,
     "lock": {
-      "sha256": "baba0407ec01854d582f403e9ed031a93870a75bb0fd41b5370da81efdd76f9d",
-      "bytes": 2672635
+      "sha256": "f01a4df22e42f2ba21c833a26fa12dff08f0980892c8a7450d56839d85c87b93",
+      "bytes": 3274910
     }
   },
   {

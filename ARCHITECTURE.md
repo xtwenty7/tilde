@@ -87,12 +87,13 @@ Four Swift files, no libraries. It draws a window behind the desktop icons and p
 - An app can't put back a moving wallpaper, only a picture. The page and the menu both say so.
 - The note is the old picture's path and how it fitted the screen. It stays in the app's own folder, and the picture itself is never opened.
 
-**The lock screen.** macOS hides every app's windows there and shows the still. With "alive on the lock screen" switched on, `mac/Lock.swift` lays the same wallpaper over that still, moving, from the same first frame. Six things to know:
+**The lock screen.** macOS hides every app's windows there and shows the still. With "alive on the lock screen" switched on, `mac/Lock.swift` lays the same wallpaper over that still, moving, from the same first frame. Seven things to know:
 
 - It starts when macOS says you've locked. Any program can send those words, so it waits for macOS's own record to agree before it makes anything, and takes it all down again if macOS won't put it on the lock screen.
 - It never covers the clock, the menu bar or the place where you type your password. Those parts are see-through, and `Tilde --check` tests that on six sizes of screen at every build.
 - Its window can't be clicked or typed into, and the code has nothing in it that listens to keys. `npm test` fails if that changes.
 - Those see-through parts are cut for one size of screen. macOS says so just before a screen changes, so everything comes down first, and is cut again once the new screen has settled.
+- A wallpaper from "snap your own" is one film for both places. Its light keeps still where those see-through parts are, on every size of screen. `engine/engine.js` has the numbers, and `npm test` compares them with the app's.
 - It goes when macOS says you've unlocked, when a screen saver starts, or when someone else signs in. It also checks for itself every second and a half, in case that word never comes.
 - It uses five calls Apple doesn't document. macOS 27 closed that door, so the switch is only offered on macOS 14 to 26. It's off until you switch it on, and if it ever brings the app down it switches itself off.
 

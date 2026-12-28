@@ -75,3 +75,18 @@ test("nothing private is in the files that get published or committed", async ()
     assert.ok(!/\.DS_Store$|\.map$|\.env/.test(f), f); const b = await readFile(at(f), "latin1"); assert.ok(!/\/Users\/[a-z]|\/home\/[a-z]/i.test(b), `${f} mentions a home folder`); assert.ok(!/BEGIN [A-Z ]*PRIVATE KEY|api[_-]?token\s*[:=]/i.test(b), f);
   }
 });
+
+test("a wallpaper you make keeps its light still where the lock screen does", async () => {
+  /* the maker's idea of where the clock and the password are has to cover the app's, on every Mac's screen */
+  const lock = await text("mac/Lock.swift"), eng = await text("engine/engine.js"), n = m => m.slice(1).map(Number);
+  const [cw, cf, ch, cg] = n(lock.match(/let clock = hypot\(max\(0, across - max\((\d+), ([\d.]+) \* size\.width\)\), max\(0, spot\.y - max\((\d+), ([\d.]+) \* size\.height\)\)\)/));
+  const [dw, df, dh, dg] = n(lock.match(/let door = hypot\(max\(0, across - max\((\d+), ([\d.]+) \* size\.width\)\), max\(0, size\.height - max\((\d+), ([\d.]+) \* size\.height\) - spot\.y\)\)/));
+  const [side, top, low] = n(eng.match(/abs\(uv\.x - \.5\) - (\.\d+)\) \* aspect\);[\s\S]*?uv\.y - (\.\d+)\)[\s\S]*?max\(0\., (\.\d+) - uv\.y\)/));
+  for (const [w, h] of [[1280, 800], [1440, 900], [1470, 956], [1512, 982], [1728, 1117], [1920, 1080], [2560, 1440]]) { assert.ok(side * w >= Math.max(cw, cf * w, dw, df * w), `wide enough at ${w}`); assert.ok(top * h >= Math.max(ch, cg * h), `the clock at ${h}`); assert.ok((1 - low) * h >= Math.max(dh, dg * h) - .01, `the password at ${h}`); }
+});
+
+test("our pictures and films carry no signed label of whoever's tool made them", async () => {
+  /* some tools sign every file that passes through them. Who made tilde is in the README, where people can read it */
+  const files = [...await all(), ...await all("mac/shelf/"), ...await all("test/fixtures/")].filter(f => /\.(jpe?g|png|webp|svg|ico|mp4|avif|heic)$/.test(f)); assert.ok(files.length > 80);
+  for (const f of files) { const b = await readFile(at(f)); for (const mark of ["c2pa", "jumb"]) assert.equal(b.indexOf(mark, 0, "latin1"), -1, `${f} has a ${mark} label`); }
+});

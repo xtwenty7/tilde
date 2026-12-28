@@ -44,15 +44,19 @@ float tone(vec2 uv){ vec2 q = at(uv); if (q.x < 0. || q.y < 0. || q.x > 1. || q.
 // how heavy a mark has to be to give this much light
 float weigh(float want, int set){ int base = set * N; for (int i = 1; i < N; i++) { float a = inks[base + i - 1], b = inks[base + i]; if (want <= b) return float(i - 1) + clamp((want - a) / max(.0001, b - a), 0., 1.); } return float(N - 1); }
 float mark(float col, float row, vec2 in_){ return texture(marks, (vec2(col, row) + clamp(in_, .5 / (res / cells), 1. - .5 / (res / cells))) / sheet).r; }
+/* On a Mac's lock screen this film plays round the clock and the password, and stops short of them: there you see its first picture, held still.
+   So any light that comes and goes near those two leaves a patch behind that doesn't. This is how far a spot is from them, in screen heights. mac/Lock.swift has the same two places */
+float away(vec2 uv){ if (aspect < 1.) return 9.; float x = max(0., (abs(uv.x - .5) - .205) * aspect); return min(length(vec2(x, max(0., uv.y - .275))), length(vec2(x, max(0., .675 - uv.y)))); }
 void main(){
   vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y), uv = px / res, g = uv * cells, c = floor(g), in_ = g - c, mid = (c + .5) / cells, one = 1. / cells;
   float seed = h2(c + 7.), seed2 = h2(c * 1.7 + 91.), a = TAU * t;
   float v = tone(mid), was = v; vec4 f = look(form, mid), p = look(pic, mid);
 
   // the light: it circles slowly, catching each slope as it turns to face it, and passes over like a moon
-  vec2 n = (f.rg * 2. - 1.), dir = vec2(cos(a), -.55 - .35 * sin(a)); vec2 moon = vec2(.5 + .62 * cos(a), .30 - .16 * sin(a));
+  float off = away(mid), roam = smoothstep(.02, .21, off), sway = smoothstep(.03, .20, off);          // near the clock and the password it keeps still
+  vec2 n = (f.rg * 2. - 1.), dir = vec2(0., -.55) + roam * vec2(cos(a), -.35 * sin(a)); vec2 moon = vec2(.5 + .62 * cos(a), .30 - .16 * sin(a));
   float pass = exp(-dot((mid - moon) * vec2(aspect, 1.), (mid - moon) * vec2(aspect, 1.)) / .34);
-  v *= 1. + depth * .55 * dot(n, dir); v *= mix(1., .66 + .56 * pass, min(1., .4 + .6 * depth));
+  v *= 1. + depth * .55 * dot(n, dir); v *= mix(1., mix(.92, .66 + .56 * pass, roam), min(1., .4 + .6 * depth));
   float deep = v * v * (3. - 2. * v); v = mix(v, deep * (.55 + .45 * smoothstep(.12, .62, v)) + v * .15, .72 * min(1.4, depth));
   float far = length((mid - .5) * vec2(1.05, 1.15)); v *= 1. - .55 * smoothstep(.36, .82, far);
 
@@ -68,7 +72,7 @@ void main(){
     bare *= back; warm *= back;
   } else if (motion == 1) {
     float r = length((mid - heart) * vec2(aspect, 1.)), w = fract(r * .95 - t * 3.), ring = exp(-pow((w - .5) / .13, 2.));
-    v *= .86 + .46 * ring; stir = max(stir, ring * .16);
+    v *= .86 + .46 * mix(.23, ring, sway); stir = max(stir, ring * .16);
   }
   // inside each mark, the strokes keep the picture's own fine detail, so edges stay sharp
   float fine = clamp(pow(textureLod(pic, clamp(at(uv), 0., 1.), max(0., lod - 2.2)).a, light) * (v / max(.004, was)), v * .30, v * 1.7 + .10);

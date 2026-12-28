@@ -1,6 +1,12 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.8.1:** a tidier menu.
+**new in 1.8.2:** tree run's eggs, laid properly.
+
+- they used to hang in the air behind the car. now they drop out of the exhaust, hit the road, bounce, crack and hatch, and get left behind.
+- on the lock screen the car is parked and two eggs stand behind it. off to the right the snow gathers into one more, and it hatches.
+- wallpapers you make with "snap your own" now suit the lock screen as well: the light keeps still round the clock and the password. made one before? make it again and it's smooth.
+
+**1.8.1:** a tidier menu.
 
 - round drops on one sheet of glass, four to a row, like the control center on your mac.
 - pause is on the picture now, where you'd look for it.
@@ -9,7 +15,7 @@ eight live wallpapers made of letters, in your menu bar. free.
 **1.8:** the lock screen, redrawn.
 
 - each of the eight has a second film now, made for the lock screen. before, the desktop one played there, and whatever crossed the edge round the clock or the password came apart: half a horse, walking on legs that stood still. now everything keeps its pose, and only what's further off goes on living. water, rain, a tail, a light in the eye. the jellyfish holds her place against the current.
-- a video of your own plays on the lock screen as it is. if a lot moves in it, you'll see that edge. the ones you make with "snap your own" hold still by themselves.
+- a video of your own plays on the lock screen as it is. if a lot moves in it, you'll see that edge. one you made with "snap your own" before 1.8.2 shows it too.
 
 neigh sayer, a second ai, also read everything again:
 

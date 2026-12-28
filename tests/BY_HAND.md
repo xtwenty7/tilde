@@ -39,11 +39,17 @@ Have a wallpaper up, and don't touch the ~ menu when you're back until you've lo
 
 | # | Do this | It should | What you saw |
 | --- | --- | --- | --- |
-| 14 | Close the lid for the night, or for three hours at least. Open it and sign in | Be moving within five seconds | **Fail,** 1.6.1 on macOS 26.7, 26 December 2026, by the owner: after a long time shut, "animation wasn't there, it took switching to different wallpaper to bring it back". **1.7: pass so far,** on the same Mac and the same day: 99 minutes with the lid shut, during which the Mac half woke several times by itself. tilde says it was moving again 12 seconds after the Mac woke, and that includes signing in. That's short of the three hours this test asks for. The same day it slept for 8.6 hours, but the owner had it on pause, so that doesn't count. A whole night is still to come |
+| 14 | Close the lid for the night, or for three hours at least. Open it and sign in | Be moving within five seconds | **Fail,** 1.6.1 on macOS 26.7, 26 December 2026, by the owner: after a long time shut, "animation wasn't there, it took switching to different wallpaper to bring it back". **1.7: pass so far,** on the same Mac and the same day: 99 minutes with the lid shut, during which the Mac half woke several times by itself. tilde says it was moving again 12 seconds after the Mac woke, and that includes signing in. That's short of the three hours this test asks for. The same day it slept for 8.6 hours, but the owner had it on pause, so that doesn't count. **1.8.1: the same again,** 28 December 2026: 7 hours and 17 minutes asleep, on pause again, and moving once the owner let it go. `tests/back.py` called that a pass, which was wrong. It looked at the last line of the notes and not at how the wallpaper was found, and that's mended. So the film survives a whole night, but whether it starts again by itself after one is still to come. Leave it playing when you shut the lid |
 | 15 | Switch on "there when i log in". Restart, and sign in | Show the still at first, then move, with the ~ back in the menu bar and nothing for you to do | **Pass,** 1.7 on macOS 26.7, 26 December 2026, by the owner: the still was there straight away, and it was moving about five seconds after signing in. `tests/back.py` agrees. Nearly all of that is macOS getting round to opening tilde, which then took about a second |
 | 16 | The same, but shut down, wait a minute, and switch it on again | The same | **Not tested** |
 | 17 | Switch "there when i log in" off. Restart. Then open tilde yourself | Leave you a still and no ~. Once you open tilde, hang the same wallpaper again, moving | **Not tested** |
 | 18 | Run `python3 tests/back.py break`. It stops macOS's video decoders while your wallpaper is up, so you don't have to wait for a night | Be moving again within a minute | **Not tested** |
+
+## One of your own
+
+| # | Do this | It should | What you saw |
+| --- | --- | --- | --- |
+| 21 | Make a wallpaper with "snap your own" from a bright photo. Drop it on the ~. Look at the desktop for 20 seconds, then lock with control + command + Q and look for 20 more | Loop without a jump. On the lock screen, show no patch round the clock or the password that's lighter or darker than the rest. [What this is about](../evidence/2026-12-28-wallpapers-people-make.md) | **Not tested** |
 
 ## The site
 
