@@ -328,7 +328,7 @@ final class Wall: NSWindow {
         layer.videoGravity = .resizeAspectFill
         layer.frame = room.bounds
         player?.pause()
-        /* one that never had anything to show isn't worth keeping, but the one behind it may be. With neither, you see macOS's still, which is the same picture */
+        /* one that never had anything to show isn't worth keeping, but the one behind it may be. With neither, you see macOS's still of the same wallpaper */
         if ready { before?.removeFromSuperlayer(); before = picture } else { picture?.removeFromSuperlayer() }
         if before == nil { backgroundColor = .clear }
         CATransaction.begin()
@@ -502,7 +502,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
                 self.memory.set(true, forKey: "trying")                      // taken away once it has been up for a moment
                 if !again { self.hold(false) }
                 await self.blink { self.walls.forEach { $0.play(found) } }
-                if let under = await Store.still(found, slug), !Task.isCancelled { await self.still.put(under, fresh: !again) }
+                if let under = await Store.still(calm ?? found, slug), !Task.isCancelled { await self.still.put(under, fresh: !again) }
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 if !Task.isCancelled { self.memory.removeObject(forKey: "trying"); if again { self.report("put up what you had", after: 0) } }
             } catch {
@@ -558,7 +558,7 @@ final class Tilde: NSObject, NSApplicationDelegate, ObservableObject {
     }
     @objc private func arrived() { Task { @MainActor in await self.still.arrived() } }
     /// A wallpaper cut for the old screen would show as a copy in the wrong place, and at the wrong size, until it's cut again. So it's out of sight before the change.
-    /// What you see meanwhile is macOS's own still, which is the same picture.
+    /// What you see meanwhile is macOS's own still of the same wallpaper.
     private func screensWillChange() {
         lock.drop("a screen is about to change. down")
         shifted = Date()

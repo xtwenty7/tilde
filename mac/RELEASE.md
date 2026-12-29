@@ -1,6 +1,15 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.8.2:** tree run's eggs, laid properly.
+**new in 1.8.3:** nothing hangs in mid-air on the lock screen.
+
+- rich soil: the sky over the grave is clear, so the clock is too. at the sides the notes swing down like leaves, lie on the ground for a while, and the soil takes them in.
+- look closer: the light has just gone by, so the white of the eye is grey, and you can read the time on it.
+- deep pulse: she lies along the space between the clock and the password now, and nearly all of her moves.
+- slow ride: she stands with her hooves down. she used to hold one up for as long as you were away.
+- tree run, fully charged, no stops: snow, rain and dust fall beside the clock, and don't hang round it. the lowest cells of the battery glow evenly, with no lightning standing still in them.
+- a message of your own on the lock screen is never covered, on small screens either.
+
+**1.8.2:** tree run's eggs, laid properly.
 
 - they used to hang in the air behind the car. now they drop out of the exhaust, hit the road, bounce, crack and hatch, and get left behind.
 - on the lock screen the car is parked and two eggs stand behind it. off to the right the snow gathers into one more, and it hatches.

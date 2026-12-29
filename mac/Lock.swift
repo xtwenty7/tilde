@@ -1,12 +1,13 @@
 //  The lock screen.
 //
-//  When you lock your Mac, macOS hides every app's windows and shows its own wallpaper. That's the still from Still.swift, which is the first
-//  frame of whatever you've hung. This lays the same wallpaper over that still, moving. It fades out to nothing round the clock and round the
-//  place where you type your password, so there you go on seeing the still.
+//  When you lock your Mac, macOS hides every app's windows and shows its own wallpaper. That's the still from Still.swift. This lays the same
+//  wallpaper over that still, moving. It fades out to nothing round the clock and round the place where you type your password, so there you go
+//  on seeing the still.
 //
 //  Which means that nothing big may cross that edge, or it comes apart: half a horse walking on legs that stand still. So each of the eight has
-//  a second film, made for here (shelf/<slug>/lock.mp4). It keeps the pose of the still, and what's near the edge hardly moves. The further
-//  from the clock and the password, the more it lives.
+//  a second film, made for here (shelf/<slug>/lock.mp4), and the still is its first frame. What's near the edge hardly moves. The further from
+//  the clock and the password, the more it lives. So whatever is near those two has to be something that can stand still: a horse with her hooves
+//  down, eggs on the road, an empty sky. Never something falling.
 //
 //  It only shows. It can't be clicked, it never sees a key you press, and it's gone the moment you unlock. It's off until you switch it on.
 //
@@ -177,11 +178,12 @@ final class Lock {
     // MARK: the veil
 
     /// How much of the wallpaper shows at this spot, from 0 to 1, measured from the top left. Nothing at all over the clock, the password or the menu bar.
+    /// Nor over a message of your own: macOS puts it above your name, four lines of 375 points at most, and its top is 302 points from the bottom of the screen.
     nonisolated static func shows(_ spot: CGPoint, _ size: CGSize) -> CGFloat {
         let across = abs(spot.x - size.width / 2), soft = 0.13 * size.height
         func ease(_ v: CGFloat) -> CGFloat { let t = min(1, max(0, v)); return t * t * (3 - 2 * t) }
         let clock = hypot(max(0, across - max(260, 0.17 * size.width)), max(0, spot.y - max(220, 0.27 * size.height)))
-        let door = hypot(max(0, across - max(230, 0.17 * size.width)), max(0, size.height - max(260, 0.30 * size.height) - spot.y))
+        let door = hypot(max(0, across - max(230, 0.17 * size.width)), max(0, size.height - max(310, 0.30 * size.height) - spot.y))
         return ease(clock / soft) * ease(door / soft) * ease((spot.y - 44) / 60)
     }
     /// The same as a small picture, white where it shows. The screen stretches it, which only makes it softer.
@@ -204,7 +206,7 @@ final class Lock {
             for along in stride(from: CGFloat(0), through: 220, by: 20) {
                 let middle = size.width / 2
                 for x in [middle - along, middle + along] {
-                    for y in stride(from: CGFloat(0), through: 250, by: 10) where shows(CGPoint(x: x, y: size.height - y), size) > 0 { return false }     // where you type
+                    for y in stride(from: CGFloat(0), through: 300, by: 10) where shows(CGPoint(x: x, y: size.height - y), size) > 0 { return false }     // where you type, and a message above it
                     for y in stride(from: CGFloat(0), through: 210, by: 10) where shows(CGPoint(x: x, y: y), size) > 0 { return false }                  // the time
                 }
             }

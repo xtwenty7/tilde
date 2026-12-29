@@ -59,7 +59,7 @@ test("the Mac app can only do two things, and its list matches its shelf", async
   /* from the owner's own Mac, 26 December: after a long sleep the wallpaper stood still, and nothing noticed */
   assert.match(app, /if !walls\.contains\(where: \{ \$0\.moving \}\) \{ doctor\?\.cancel\(\); doctor = nil \} else if doctor == nil \{ doctor = watchOver\(\) \}/, "whatever should be moving is watched"); assert.match(app, /func cameBack\(\) \{\s*guard let since = away, CGDisplayIsAsleep\(CGMainDisplayID\(\)\) == 0/, "and a new player is only made once the screen is really on");
   /* from the owner's own films of the lock screen, 26 December: whatever walked across the edge round the clock came apart there */
-  assert.match(app, /let film = self\.calm \?\? self\.film/, "the lock screen plays the film made for it"); assert.match(app, /static func calm\([^)]*\) async -> URL\? \{[\s\S]{0,260}genuine\(film, piece\.lock\.bytes, piece\.lock\.sha256\)/, "once it's been checked");
+  assert.match(app, /let film = self\.calm \?\? self\.film/, "the lock screen plays the film made for it"); assert.match(app, /static func calm\([^)]*\) async -> URL\? \{[\s\S]{0,260}genuine\(film, piece\.lock\.bytes, piece\.lock\.sha256\)/, "once it's been checked"); assert.match(app, /Store\.still\(calm \?\? found, slug\)/, "and the still under it is that film's first frame"); assert.match(await text("mac/Still.swift"), /film\.lastPathComponent == "lock\.mp4" \? \$0\.lock\.sha256 : \$0\.sha256/, "named after it, or macOS would keep the old one");
   /* from neigh sayer's review of 1.7 */
   assert.match(lock, /guard Lock\.locked, let sky[^\n]*\n\s*if NSScreen\.screens\.isEmpty \{ return \}[^\n]*\n\s*careful\?\(\)/, "with no screen there's nothing to put up, and every time something does go up, tilde writes down what it's doing first"); assert.match(lock, /static var locked: Bool \{ yourTurn && /, "locked, but with someone else at the screen, isn't locked for us");
   assert.match(app, /func applicationWillFinishLaunching[^\n]*\n\s*Store\.sweep\(\)\s*count\(\)/, "every start is counted"); assert.match(app, /func applicationWillTerminate[^\n]*"falls"/, "and closing it the normal way isn't a fall"); assert.match(app, /guard !known, falls > 2 else \{ return \}\s*for key in \["hung", "locks", "falls"\]/, "three bad ones in a row, and nothing goes up by itself");
@@ -77,12 +77,14 @@ test("nothing private is in the files that get published or committed", async ()
 });
 
 test("a wallpaper you make keeps its light still where the lock screen does", async () => {
-  /* the maker's idea of where the clock and the password are has to cover the app's, on every Mac's screen */
+  /* the maker's idea of where the clock and the password are has to cover the app's, on every Mac's screen. Its light only starts to stir a little further out, and that counts too.
+     With the text set very large, the space for a message of your own reaches past it. There, being able to read the message comes first */
   const lock = await text("mac/Lock.swift"), eng = await text("engine/engine.js"), n = m => m.slice(1).map(Number);
   const [cw, cf, ch, cg] = n(lock.match(/let clock = hypot\(max\(0, across - max\((\d+), ([\d.]+) \* size\.width\)\), max\(0, spot\.y - max\((\d+), ([\d.]+) \* size\.height\)\)\)/));
   const [dw, df, dh, dg] = n(lock.match(/let door = hypot\(max\(0, across - max\((\d+), ([\d.]+) \* size\.width\)\), max\(0, size\.height - max\((\d+), ([\d.]+) \* size\.height\) - spot\.y\)\)/));
-  const [side, top, low] = n(eng.match(/abs\(uv\.x - \.5\) - (\.\d+)\) \* aspect\);[\s\S]*?uv\.y - (\.\d+)\)[\s\S]*?max\(0\., (\.\d+) - uv\.y\)/));
-  for (const [w, h] of [[1280, 800], [1440, 900], [1470, 956], [1512, 982], [1728, 1117], [1920, 1080], [2560, 1440]]) { assert.ok(side * w >= Math.max(cw, cf * w, dw, df * w), `wide enough at ${w}`); assert.ok(top * h >= Math.max(ch, cg * h), `the clock at ${h}`); assert.ok((1 - low) * h >= Math.max(dh, dg * h) - .01, `the password at ${h}`); }
+  const [side, top, low] = n(eng.match(/abs\(uv\.x - \.5\) - (\.\d+)\) \* aspect\);[\s\S]*?uv\.y - (\.\d+)\)[\s\S]*?max\(0\., (\.\d+) - uv\.y\)/)), [quiet] = n(eng.match(/roam = smoothstep\((\.\d+), \.\d+, off\)/));
+  assert.ok(dh > 302, "a message of your own is 302 points up");
+  for (const [w, h] of [[1280, 800], [1440, 900], [1470, 956], [1512, 982], [1728, 1117], [1920, 1080], [2560, 1440]]) { assert.ok(side * w >= Math.max(cw, cf * w, dw, df * w), `wide enough at ${w}`); assert.ok(top * h >= Math.max(ch, cg * h), `the clock at ${h}`); assert.ok(h < 900 || (1 - low + quiet) * h >= Math.max(dh, dg * h), `the password at ${h}`); }
 });
 
 test("our pictures and films carry no signed label of whoever's tool made them", async () => {

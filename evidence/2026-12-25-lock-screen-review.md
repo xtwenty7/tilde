@@ -32,8 +32,8 @@ The line numbers the report gives for `Lock.swift` are a little off. The code it
 
 ## Not tested yet
 
-- [ ] The charger pulled out while it's locked: [test 12](../tests/BY_HAND.md)
-- [ ] A long message on the lock screen: test 13
+- [x] The charger pulled out while it's locked: [test 12](../tests/BY_HAND.md), on 29 December 2026
+- [x] A long message on the lock screen: test 13, on 29 December 2026
 - [ ] A Mac with two accounts: test 5
 - [ ] macOS saying no. We don't know how to make it, so that fix has only been read
 

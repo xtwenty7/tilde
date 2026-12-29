@@ -193,11 +193,12 @@ final class Still {
 extension Store {
     static let mark = "tilde-still-"                                         // how tilde knows its own pictures
 
-    /// The first frame, full size. The name says which wallpaper it is, because macOS doesn't look twice at a name it knows.
+    /// The first frame, full size. For the eight it's the first frame of the film made for the lock screen, because that's where the still is on show longest,
+    /// and nothing in that one hangs in the air. The name says which film it came from, because macOS doesn't look twice at a name it knows.
     static func still(_ film: URL, _ slug: String) async -> URL? {
         let facts = try? film.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
         let yours = "\(Int(facts?.contentModificationDate?.timeIntervalSince1970 ?? 0))-\(facts?.fileSize ?? 0)"
-        let place = folder.appendingPathComponent(mark + slug + "-" + (pieces.first { $0.slug == slug }.map { String($0.sha256.prefix(10)) } ?? yours) + ".jpg")
+        let place = folder.appendingPathComponent(mark + slug + "-" + (pieces.first { $0.slug == slug }.map { String((film.lastPathComponent == "lock.mp4" ? $0.lock.sha256 : $0.sha256).prefix(10)) } ?? yours) + ".jpg")
         if FileManager.default.fileExists(atPath: place.path) { return place }
         let artist = AVAssetImageGenerator(asset: sealed(film))
         artist.appliesPreferredTrackTransform = true
