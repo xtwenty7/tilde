@@ -88,4 +88,19 @@ test("reads the whole list of names, and every size, before letting a HEIC or AV
   for (const sizes of [[[1000, 1000], [15000, 10]], [[15000, 10], [1000, 1000]], [[1000, 1000], [10, 15000]]]) await assert.rejects(file(names("avif", "mif1"), meta(...sizes)), says("invalid_dimensions"), `one size too many: ${sizes.join(" and ")}`);
 });
 
+/* neigh sayer's review of 1.8.5, finding 1: the first two used to get in. The rest have to go on getting in, because phones make them */
+test("walks a HEIC or AVIF to the end: no films, no second set of sizes, and a phone's extras do no harm", async () => {
+  const box = (kind, ...parts) => { const body = Buffer.concat(parts.map(p => Buffer.from(p, "latin1"))), head = Buffer.alloc(8); head.writeUInt32BE(body.length + 8, 0); head.write(kind, 4, "latin1"); return Buffer.concat([head, body]); };
+  const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b.toString("latin1"); }, zero = u32(0), meta = (w, h) => box("meta", zero, box("iprp", box("ipco", box("ispe", zero, u32(w), u32(h)).toString("latin1")).toString("latin1")).toString("latin1"));
+  const names = (first, ...more) => box("ftyp", first, zero, ...more), file = (...parts) => inspect(new Blob([Buffer.concat(parts)])), data = box("mdat", "x".repeat(40)), film = box("moov", "y".repeat(40));
+  for (const kind of ["heic", "avif", "mif1"]) for (const parts of [[film, meta(1000, 1000), data], [meta(1000, 1000), film, data], [meta(1000, 1000), data, film]]) await assert.rejects(file(names(kind, "mif1", "heic", "msf1"), ...parts), says("bad_magic_bytes"), `${kind} with a film in it`);
+  for (const second of [meta(20000, 20000), meta(10, 10)]) await assert.rejects(file(names("avif", "mif1"), meta(1000, 1000), data, second), says("bad_header"), "sizes given twice");
+  await assert.rejects(file(names("avif"), meta(1000, 1000), ...Array(80).fill(box("free"))), says("bad_header"), "more parts than anyone needs");
+  const ok = { type: "image/heic", width: 4032, height: 3024 }, photo = [names("heic", "mif1", "msf1"), meta(4032, 3024), data];
+  assert.deepEqual(await file(...photo), ok, "it says it could be a film, and isn't");
+  assert.deepEqual(await file(...photo, box("mpvd", names("mp42"), film)), ok, "a moving photo, the usual way");
+  assert.deepEqual(await file(...photo, names("mp42"), film), ok, "a moving photo with the clip stuck on the end");
+  for (const extra of ["SEFH\0\0\0\x01notes from the phone SEFT", "\0".repeat(50), "\0\0\0\x01mdat", "abc", u32(9e8) + "junk" + "z".repeat(20)]) assert.deepEqual(await file(...photo, Buffer.from(extra, "latin1")), ok, "something else on the end");
+});
+
 test("sniff copes with anything", () => { for (let n = 0; n < 40; n++) assert.equal(sniff(new Uint8Array(n)), null); });

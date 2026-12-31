@@ -108,16 +108,21 @@ const sizes = {
   "image/avif": isoSize,
 };
 
-/** HEIC and AVIF: find meta > iprp > ipco > ispe. A file can list several sizes. None of them may be too big, and the biggest is the one we go by. */
+/** HEIC and AVIF: find meta > iprp > ipco > ispe. A file can list several sizes. None of them may be too big, and the biggest is the one we go by.
+ *  The whole file is walked, not only as far as the sizes. "moov" is a film, whose frames have sizes of their own, and there's never a second "meta" in an honest file.
+ *  Once we have the sizes, a phone may have stuck a clip or its own notes on the end. Those aren't part of the picture, so that's where we stop. */
 async function isoSize(read, file) {
-  let at = 0;
-  for (let i = 0; i < 64 && at + 8 <= file.size; i++) {
+  let at = 0, found = null;
+  for (let i = 0; at + 8 <= file.size; i++) {
+    if (i >= 64) refuse("bad_header");
     const h = await read(at, 8), kind = text(h, 4, 4); let size = u32(h, 0), hdr = 8;
+    if (found && (kind === "ftyp" || (size === 1 && at + 16 > file.size))) break;
     if (size === 0) size = file.size - at;                             // "until the end of the file"
     else if (size === 1) { const long = await read(at + 8, 8); size = u32(long, 0) * 2 ** 32 + u32(long, 4); hdr = 16; }   // the real size follows, in 64 bits
-    if (size < hdr || at + size > file.size) refuse("bad_header");
+    if (size < hdr || at + size > file.size) { if (found) break; refuse("bad_header"); }
+    if (kind === "moov") refuse("bad_magic_bytes");
     if (kind === "meta") {
-      if (size > LIMITS.maxMetaBytes) refuse("bad_header");
+      if (found || size > LIMITS.maxMetaBytes) refuse("bad_header");
       const b = await read(at, size); let best = null, seen = 0;
       const walk = (from, to, path) => {
         while (from + 8 <= to) {
@@ -129,11 +134,11 @@ async function isoSize(read, file) {
         }
       };
       walk(hdr + 4, size, "meta");
-      return best ?? refuse("bad_header");
+      found = best ?? refuse("bad_header");
     }
     at += size;
   }
-  return refuse("bad_header");
+  return found ?? refuse("bad_header");
 }
 
 const tooBig = (width, height) => Math.max(width, height) > LIMITS.maxSide || width * height > LIMITS.maxPixels;
