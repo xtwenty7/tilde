@@ -13,7 +13,8 @@
     "test:browser": "node test/browser.mjs",
     "build": "node scripts/build.mjs",
     "set-repo": "node scripts/set-repo.mjs",
-    "deploy": "npm test && wrangler deploy"
+    "deploy": "npm test && wrangler deploy",
+    "deploy:moved": "npm test && wrangler deploy -c wrangler.moved.jsonc"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

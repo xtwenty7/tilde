@@ -1,0 +1,12 @@
+{
+  // Sends the old address and www to tildechicken.com. The name is the old address: tilde-wallpapers.tilde-live.workers.dev
+  // Publish it with:   npm run deploy:moved     It only needs that when src/moved.js changes.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tilde-wallpapers",
+  "main": "src/moved.js",
+  "compatibility_date": "2026-11-18",
+  "routes": [{ "pattern": "www.tildechicken.com", "custom_domain": true }],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false }
+}

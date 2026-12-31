@@ -47,7 +47,23 @@ A 48-megapixel phone photo fits. The tests throw 20,000 damaged files at the par
 - There are no cookies, no accounts, no analytics and no third-party scripts. Fonts are hosted here.
 - Animation stops when the tab is hidden or the window loses focus. On a phone or tablet only the first counts, because Safari there often says a page has no focus while you're looking at it. Saving a video carries on.
 
-HSTS can't be preloaded on a workers.dev address. Do that once there's a domain.
+### The address
+
+`tildechicken.com` is the only address. `www` and the old `workers.dev` address send you there (`src/moved.js`). Most of what protects an address isn't code, so it's written down here:
+
+| Set in Cloudflare | Why |
+| --- | --- |
+| HTTP/3 off | Safari on the Mac sometimes froze while it loaded several previews over HTTP/3. A site this size loses nothing by using HTTP/2 |
+| HTTP goes to HTTPS, TLS 1.2 or newer | Nobody reads or changes the page on its way |
+| Browser cache follows our own headers | The default makes browsers keep old files for four hours after an update |
+| Email hiding off | It rewrites the page and adds a script we didn't write |
+| Network error reports off | They have visitors' browsers send reports to Cloudflare |
+| DNSSEC | Nobody can answer for our name with a different address |
+| CAA records | Only the certificate authorities Cloudflare uses may make a certificate for our name |
+| SPF, DKIM, DMARC and MX records that say "no mail" | We send none, so anything that claims to come from us gets refused |
+| Registrar lock and auto-renew | Nobody moves the name away, and it doesn't run out |
+
+HSTS is on, but the name isn't on the browsers' preload list. That's hard to undo, so it can wait until we're sure we're staying.
 
 ## 3. The endpoint: `src/worker.js`
 

@@ -1,6 +1,6 @@
 # Tilde
 
-Free live wallpapers for Mac, drawn entirely in letters, in a menu bar app, and a web page that turns your own picture into one. Live at https://tilde-wallpapers.tilde-live.workers.dev/
+Free live wallpapers for Mac, drawn entirely in letters, in a menu bar app, and a web page that turns your own picture into one. Live at https://tildechicken.com/
 
 - **The Mac app** lives in your menu bar and hangs one of eight scenes behind your desktop icons. It can't go online. The code is in [mac](mac), and GitHub builds the download from it.
 - **Snap your own** turns a visitor's own picture into a wallpaper, in the browser. Pictures are never uploaded. Drop the result on the app and it hangs that too.
@@ -53,7 +53,7 @@ If Wrangler says the Worker was last changed in the dashboard, that's the old dr
 | Swap a scene | Change its folder in `mac/shelf` and its line in `mac/shelf/list.json`. It needs two films: `wallpaper.mp4`, and `lock.mp4` for the lock screen, which hardly moves near the clock and the password. Its first frame is the still that macOS keeps, so nothing in the middle of it may look as if it's falling. Then change its previews in `public/previews` (`tiny-` and `light-` are what a slow connection sees first, `big-` is for "see it big"), its words in `public/js/scenes.js` and its icon in `public/js/dom.js`. `npm test` says if they disagree |
 | Change the drawing engine | Edit `engine/engine.js`, then `npm run build` |
 | Change where security reports go | `npm run set-repo -- owner/repo`. That repo has to be public, with private vulnerability reporting on |
-| See what's being blocked | Cloudflare dashboard, Workers, tilde-wallpapers, Observability. Or `npx wrangler tail` |
+| See what's being blocked | Cloudflare dashboard, Workers, tilde, Observability. Or `npx wrangler tail` |
 | Charge for an export later | Change `access` in `public/js/exports.js`, and read the next section first |
 
 ## About charging for "Snap your own"
@@ -91,4 +91,4 @@ wrangler.static.jsonc   the site with no code behind it, for emergencies (see RU
 
 ## Licences
 
-No licence has been chosen for Tilde's own code and scenes yet, so all rights are reserved. mp4-muxer is MIT (`engine/mp4-muxer.LICENSE`). Geist, Science Gothic and JetBrains Mono are under the SIL Open Font License (`public/fonts/LICENSES.txt`). Walk Home is made from a photo by David Werbrouck on Unsplash. The hand is made from the MakeHuman base mesh, which is CC0 (`public/models/LICENSE.txt`).
+No licence has been chosen for Tilde's own code and scenes yet, so all rights are reserved. mp4-muxer is MIT (`engine/mp4-muxer.LICENSE`). Geist, Science Gothic and JetBrains Mono are under the SIL Open Font License (`public/fonts/LICENSES.txt`). Walk Home is made from a photo by David Werbrouck on Unsplash. The hand is made from the MakeHuman base mesh, which is CC0 (`public/models/LICENSE.txt`). The skull in Rich Soil is by Vladimir Petkovic, from the [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ScatteringSkull), and it's CC0 too.

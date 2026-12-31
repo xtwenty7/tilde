@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import moved from "../src/moved.js";
 import worker, { BLOCKED, ERRORS, parseReport, visitorKey } from "../src/worker.js";
 import { CODES } from "../public/js/report.js";
 import { REASONS } from "../public/js/guard.js";
@@ -66,3 +67,9 @@ test("words added to the address are refused, rate-limited, and never logged", a
 
 test("other addresses", async () => { assert.equal((await call({}, env(), "/api/admin")).r.status, 404); assert.equal((await call({}, env(), "/api/report/")).r.status, 404); assert.equal(await (await call({ method: "GET", body: undefined }, env(), "/")).r.text(), "asset"); });
 test("parseReport", () => { assert.equal(parseReport('{"v":1,"code":"toString"}'), null); assert.deepEqual(parseReport('{"v":1,"code":"export_failed"}'), { event: "client_error", code: "export_failed" }); });
+
+test("the old address and www send everyone to the same page on the new one, and nowhere else", async () => {
+  const to = async (u, init) => { const r = await moved.fetch(new Request(u, init)); assert.equal(r.status, 301); assert.equal(await r.text(), ""); assert.equal(r.headers.get("Referrer-Policy"), "no-referrer"); return r.headers.get("Location"); };
+  assert.equal(await to("https://tilde-wallpapers.tilde-live.workers.dev/"), "https://tildechicken.com/"); assert.equal(await to("https://www.tildechicken.com/.well-known/security.txt?a=1&b=%2F"), "https://tildechicken.com/.well-known/security.txt?a=1&b=%2F");
+  for (const p of ["//evil.example", "//evil.example/%2e%2e", "/\\evil.example", "/@evil.example", "/.evil.example", "/%0d%0aSet-Cookie:x=1", "/https://evil.example", "/?https://evil.example"]) for (const init of [{}, { method: "POST", body: "x" }]) { const l = await to("https://www.tildechicken.com" + p, init); assert.equal(new URL(l).host, "tildechicken.com", l); assert.ok(l.startsWith("https://tildechicken.com/"), l); assert.ok(!/[\r\n]/.test(l)); }
+});

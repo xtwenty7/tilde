@@ -4,9 +4,10 @@
   // Go back with:      npm run deploy
   // RUNBOOK.md says when. The name has to match wrangler.jsonc, or this would open a second site.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tilde-wallpapers",
+  "name": "tilde",
   "compatibility_date": "2026-11-18",
-  "workers_dev": true,
+  "routes": [{ "pattern": "tildechicken.com", "custom_domain": true }],
+  "workers_dev": false,
   "preview_urls": false,
   "assets": { "directory": "public", "not_found_handling": "404-page" }
 }

@@ -38,3 +38,10 @@ test("glass is flat in the middle, bends inwards at the rim, and the two sides m
   assert.ok(at(1, 22)[0] > 40 && at(w - 2, 22)[0] < -40, "the left edge shows what's to its right, and the right edge what's to its left"); assert.ok(at(60, 0)[1] > 40 && at(60, h - 1)[1] < -40);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = at(x, y), b = at(w - 1 - x, h - 1 - y); assert.ok(Math.abs(a[0] + b[0]) <= 1.01 && Math.abs(a[1] + b[1]) <= 1.01); }
 });
+
+test("a very wide, short window can't ask the graphics card for a picture it can't hold", async () => {
+  const code = await readFile(new URL("../public/js/ring.js", import.meta.url), "utf8"), some = code.match(/const some = \(most, least, part\) => \{.*?\};/)?.[0]; assert.ok(some, "the sum has moved");
+  const sizes = (W, H) => new Function("W", "H", `${some} return [some(420, 260, .34), some(600, 320, .52)];`)(W, H);
+  assert.deepEqual(sizes(1440, 900), [[490, 306], [749, 468]], "an ordinary window is as it was"); assert.deepEqual(sizes(5000, 600), [[2167, 260], [2667, 320]]);
+  for (const [W, H] of [[3000, 50], [5000, 50], [7680, 20], [10000, 1]]) for (const [w, h] of sizes(W, H)) assert.ok(w <= 4096 && w >= 2 && h >= 2 && h <= 600, `${W} by ${H} asks for ${w} by ${h}`);
+});

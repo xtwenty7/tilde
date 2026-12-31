@@ -6,7 +6,7 @@ This is a small project run in spare time. You should hear back within a week.
 
 ## Fair game
 
-- https://tilde-wallpapers.tilde-live.workers.dev/ and everything in this repository
+- https://tildechicken.com/ and everything in this repository
 - Getting past the checks on pictures in "Snap your own"
 - Getting anything into the logs that isn't on the list of reasons
 - Getting script or markup to run on the page

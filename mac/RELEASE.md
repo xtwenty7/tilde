@@ -1,6 +1,8 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.8.3:** nothing hangs in mid-air on the lock screen.
+**new in 1.8.4:** rich soil has a proper headstone. look closely.
+
+**1.8.3:** nothing hangs in mid-air on the lock screen.
 
 - rich soil: the sky over the grave is clear, so the clock is too. at the sides the notes swing down like leaves, lie on the ground for a while, and the soil takes them in.
 - look closer: the light has just gone by, so the white of the eye is grey, and you can read the time on it.

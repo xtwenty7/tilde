@@ -34,7 +34,7 @@ enum Trouble: LocalizedError {
 
 enum Store {
     static let yours = "yours"
-    static let site = URL(string: "https://tilde-wallpapers.tilde-live.workers.dev/")!
+    static let site = URL(string: "https://tildechicken.com/")!
 
     /// The eight, inside the app: shelf/<slug>/wallpaper.mp4, poster.jpg and icon.png, and a list with their fingerprints.
     static let shelf = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("shelf", isDirectory: true)

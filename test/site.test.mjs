@@ -22,7 +22,8 @@ test("no code path can turn text into markup or code", async () => {
 });
 
 test("the HTML has nothing the strict policy would block", async () => {
-  for (const f of ["public/index.html", "public/404.html"]) { const h = await text(f); assert.ok(!/<style\b|\sstyle=|\son[a-z]+\s*=\s*["']|javascript:|<base\b|<iframe\b|<form[^>]+action=/i.test(h), f); assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(h), f); assert.ok(!/(?:src|href)="https?:\/\/(?!github\.com\/xtwenty7\/tilde(?:"|\/)|cli\.github\.com")[^"]*"/.test(h), f); }
+  for (const f of ["public/index.html", "public/404.html"]) { const h = (await text(f)).replace('<link rel="canonical" href="https://tildechicken.com/">', "");   /* says where the page lives. Loads nothing */
+    assert.ok(!/<style\b|\sstyle=|\son[a-z]+\s*=\s*["']|javascript:|<base\b|<iframe\b|<form[^>]+action=/i.test(h), f); assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(h), f); assert.ok(!/(?:src|href)="https?:\/\/(?!github\.com\/xtwenty7\/tilde(?:"|\/)|cli\.github\.com")[^"]*"/.test(h), f); }
 });
 
 test("security headers are all there and stay strict", async () => {
@@ -30,6 +31,13 @@ test("security headers are all there and stay strict", async () => {
   assert.deepEqual([csp["default-src"], csp["script-src"], csp["style-src"], csp["connect-src"], csp["frame-ancestors"], csp["base-uri"], csp["form-action"], csp["require-trusted-types-for"]], ["'none'", "'self'", "'self'", "'self'", "'none'", "'none'", "'none'", "'script'"]);
   assert.ok(!/unsafe|\*|https?:|data:/.test(get("Content-Security-Policy"))); assert.match(get("Strict-Transport-Security"), /max-age=(\d{8,})/); assert.equal(get("X-Content-Type-Options"), "nosniff"); assert.equal(get("Referrer-Policy"), "no-referrer"); for (const p of ["camera", "microphone", "geolocation", "payment", "usb"]) assert.ok(get("Permissions-Policy").includes(`${p}=()`), p);
   for (const l of h.split("\n")) assert.ok(l.length < 2000);
+});
+
+test("there's one address, and every file agrees on it", async () => {
+  const read = async f => JSON.parse((await text(f)).replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, "")), [site, bare, gone] = await Promise.all(["wrangler.jsonc", "wrangler.static.jsonc", "wrangler.moved.jsonc"].map(read));
+  assert.equal(site.name, bare.name, "the emergency site has to replace the real one"); assert.deepEqual(site.routes, bare.routes); assert.notEqual(site.name, gone.name); for (const c of [site, bare]) assert.equal(c.workers_dev, false); for (const c of [site, bare, gone]) assert.equal(c.preview_urls, false);
+  const home = "https://" + site.routes[0].pattern; assert.equal(site.routes.length, 1); assert.ok((await text("src/moved.js")).includes(`"${home}"`)); assert.equal(gone.routes[0].pattern, "www." + site.routes[0].pattern);
+  for (const f of ["public/index.html", "public/.well-known/security.txt", "public/security-policy.txt", "tests/abuse_checks.py", "SECURITY.md", "README.md", "RUNBOOK.md", "PENTEST_BRIEF.md", "THREAT_MODEL.md"]) { const s = await text(f); assert.ok(s.includes(home), f); assert.ok(!/https:\/\/[\w.-]*workers\.dev/.test(s), `${f} still has the old address`); }
 });
 
 test("Cloudflare is told to keep as little as it can", async () => {

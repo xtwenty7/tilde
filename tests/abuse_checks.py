@@ -22,7 +22,7 @@ import urllib.request
 from urllib.parse import urlsplit
 from datetime import datetime, timezone
 
-LIVE = "https://tilde-wallpapers.tilde-live.workers.dev"
+LIVE = "https://tildechicken.com"
 
 # The Worker has exactly one route. REPORT_LIMIT and LOG_LIMIT in wrangler.jsonc are not addresses:
 # they are the two counters behind this route (10 requests a minute per visitor, and 60 log lines a

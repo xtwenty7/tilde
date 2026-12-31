@@ -4,11 +4,12 @@ What to do when something needs doing, or goes wrong. Run every command from thi
 
 | | |
 | --- | --- |
-| Live site | https://tilde-wallpapers.tilde-live.workers.dev/ |
-| Worker | `tilde-wallpapers` on Cloudflare |
+| Live site | https://tildechicken.com/ |
+| Worker | `tilde` on Cloudflare. A second one, `tilde-wallpapers`, only forwards the old address and `www` |
 | The app | https://github.com/xtwenty7/tilde/releases |
 | Reports from strangers | https://github.com/xtwenty7/tilde/security/advisories |
-| `security.txt` runs out | 30 June 2027 |
+| The name | `tildechicken.com`, registered and renewed at Cloudflare |
+| `security.txt` runs out | 20 December 2027 |
 
 **In trouble now?** [A: someone got in](#a-someone-got-into-an-account-or-a-token-leaked) · [B: the endpoint is being flooded](#b-the-endpoint-is-being-flooded) · [C: the app is wrong](#c-something-is-wrong-with-the-app) · [D: someone reported a problem](#d-someone-reported-a-security-problem) · [Take the site down](#take-the-site-down)
 
@@ -30,7 +31,7 @@ python3 tests/abuse_checks.py | tee evidence/$(date +%F)-abuse-checks-live.txt
 
 ### Release a new version of the app
 
-Change the version in `mac/Info.plist`, commit and push. Then tag it with the same number:
+Change the version in `mac/Info.plist`, commit and push. Then tag it with the same number. A tag can't be moved or deleted afterwards (GitHub, settings, rules), so if something's wrong with a release, give the next one a new number:
 
 ```sh
 git tag v1.1 && git push origin v1.1
@@ -49,7 +50,7 @@ Fix the code before you deploy again, or the problem comes straight back.
 
 ### Read the log
 
-Live: `npx wrangler tail`. Older lines: Cloudflare dashboard, Workers, `tilde-wallpapers`, Observability.
+Live: `npx wrangler tail`. Older lines: Cloudflare dashboard, Workers, `tilde`, Observability.
 
 Every line has four fields: `t`, `level`, `event` and `code`. **If you ever see anything else in one, treat it as a security problem.**
 
@@ -69,7 +70,7 @@ Running `tests/abuse_checks.py` leaves about 100 lines. That's you.
 | --- | --- |
 | After every deploy | `python3 tests/abuse_checks.py`, and keep the output |
 | Monthly | `npm audit`, and read through the log |
-| Before 16 June 2027 | Move `Expires:` in `public/.well-known/security.txt` to a new date less than a year away. After that, `npm test` fails on purpose and blocks deploys |
+| Before 6 December 2027 | Move `Expires:` in `public/.well-known/security.txt` to a new date less than a year away. After that, `npm test` fails on purpose and blocks deploys |
 | Before anything big changes | Review [THREAT_MODEL.md](THREAT_MODEL.md) |
 
 ---
@@ -103,7 +104,9 @@ The site itself is safe. Static files don't run our code, and the log can't fill
 1. **Check it isn't you.** `tests/abuse_checks.py` looks exactly like this for five minutes.
 2. **Check nothing got through.** Every line should still have only the four fields.
 3. **Decide if it matters.** The Worker's page in Cloudflare shows the number of requests. If it's nowhere near the daily allowance, leave it alone.
-4. **If it does matter, switch the endpoint off.** This publishes the same site with no code behind it, so there's nothing left to flood:
+4. **If it does matter, block it at the door.** In Cloudflare, open `tildechicken.com`, then Security, and make a rule: when the path equals `/api/report`, block. What a rule blocks never reaches the Worker, so it doesn't use up the allowance.
+
+   If you can't get into the dashboard, this does the same from a terminal. It publishes the same site with no code behind it, so there's nothing left to flood:
 
    ```sh
    npx wrangler deploy -c wrangler.static.jsonc
@@ -111,13 +114,12 @@ The site itself is safe. Static files don't run our code, and the log can't fill
 
    Pages, previews and "Snap your own" all keep working. Only the counting stops.
 5. **Keep the evidence.** Save some log lines in `evidence`. They're safe to publish as they are, because they never held an address.
-6. **Switch it back on** with `npm run deploy` once it's quiet, then run `tests/abuse_checks.py`.
+6. **Switch it back on** once it's quiet: delete the rule, or run `npm run deploy`. Then run `tests/abuse_checks.py`.
 7. **Write down** when it started and stopped, and what you did.
 
-**Three things that sound right and don't work here:**
+**Two things that sound right and don't work here:**
 
 - *Finding out who it is.* The log doesn't say, on purpose.
-- *Blocking them with a firewall rule.* That needs our own domain. A `workers.dev` address can't have one.
 - *Lowering the rate limit, or answering 503.* The request has already been counted by then.
 
 ## C: Something is wrong with the app
@@ -142,6 +144,6 @@ The site itself is safe. Static files don't run our code, and the log can't fill
 
 ## Take the site down
 
-In the Cloudflare dashboard, open Workers, `tilde-wallpapers`, then the Domains tab, and turn off the workers.dev address.
+In the Cloudflare dashboard, open Workers, `tilde`, then the Domains tab, and remove `tildechicken.com`.
 
-Also set `"workers_dev": false` in `wrangler.jsonc`. If you don't, the next deploy puts the site back up.
+Also take the `routes` line out of `wrangler.jsonc`. If you don't, the next deploy puts the site back up.

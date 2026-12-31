@@ -42,11 +42,11 @@
   {
     "slug": "rich-soil",
     "name": "rich soil",
-    "sha256": "39b20bebfa837d6e4109f5837825f51b8e07363d2707c4fc78d963d55be54773",
-    "bytes": 6894681,
+    "sha256": "bc0a9d25154de564046ca16ca3268e40b3d68d729b1d047ee29aaf62e875a025",
+    "bytes": 8133853,
     "lock": {
-      "sha256": "899cbc3781a8f2059816e13ab8ca32834de3e1b958f6002ab1d01bcb9af3d274",
-      "bytes": 4125554
+      "sha256": "4fca869fd5a6e63677b506115af1d740b8aec2c647211a3be195a2b082685143",
+      "bytes": 4089007
     }
   },
   {

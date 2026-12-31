@@ -1,9 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tilde-wallpapers",
+  "name": "tilde",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-18",
-  "workers_dev": true,
+  "routes": [{ "pattern": "tildechicken.com", "custom_domain": true }],
+  "workers_dev": false,         // one address. The old one and www are in wrangler.moved.jsonc
   "preview_urls": false,
 
   // The site is static files. Only /api/* runs our code.
