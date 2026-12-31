@@ -57,7 +57,7 @@ A 48-megapixel phone photo fits. The tests throw 20,000 damaged files at the par
 | HTTP goes to HTTPS, TLS 1.2 or newer | Nobody reads or changes the page on its way |
 | Browser cache follows our own headers | The default makes browsers keep old files for four hours after an update |
 | Email hiding off | It rewrites the page and adds a script we didn't write |
-| Network error reports off | They have visitors' browsers send reports to Cloudflare |
+| Network error reports and visitor analytics off | Both have visitors' browsers send reports to Cloudflare. Analytics is on by default for a new name, and adds a script to the page. Our content policy blocks that script, but it shouldn't be there at all |
 | DNSSEC | Nobody can answer for our name with a different address |
 | CAA records | Only the certificate authorities Cloudflare uses may make a certificate for our name |
 | SPF, DKIM, DMARC and MX records that say "no mail" | We send none, so anything that claims to come from us gets refused |

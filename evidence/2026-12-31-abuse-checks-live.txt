@@ -1,0 +1,81 @@
+Tilde abuse checks
+  target    https://tildechicken.com
+  endpoint  POST /api/report
+  started   2026-12-31 19:43:58 UTC
+
+1. Security headers on live responses
+  PASS  / (200)  11 of 11
+  PASS  /js/app.js (200)  11 of 11
+  PASS  /previews/share.jpg (200)  11 of 11
+  PASS  /previews/last-light.mp4 (200)  11 of 11
+  PASS  /no-such-page (404)  11 of 11
+  PASS  /api/report (400)  9 of 9
+  PASS  / reaches a browser just as we wrote it
+  PASS  /no-such-page reaches a browser just as we wrote it
+  PASS  http goes to https  301 https://tildechicken.com/humans.txt?a=1
+
+2. security.txt
+  PASS  served as plain text  200 text/plain; charset=utf-8
+  PASS  Contact is a private GitHub advisory link
+  PASS  Expires is in the future and under a year away  353 days left
+
+3. Nothing else answers under /api, and the address can't carry messages
+  PASS  POST /api  405
+  PASS  POST /api/  404
+  PASS  POST /api/log  404
+  PASS  POST /api/logs  404
+  PASS  POST /api/report/  404
+  PASS  POST /api/report/../admin  404
+  PASS  POST /API/REPORT  405
+  PASS  POST /api/report with words after a ?  404
+  PASS  POST /api/report with a script after a ?  404
+
+4. Bad reports are refused, with an empty answer
+  PASS  unknown reason code  400
+  PASS  right word, wrong case  400
+  PASS  built-in name: __proto__  400
+  PASS  code is a list  400
+  PASS  wrong version  400
+  PASS  XSS in the code  400
+  PASS  XSS in an extra field  400
+  PASS  fake log line in the code  400
+  ....  waiting 61s for the rate limit to reset
+  ....  waiting 61s for the rate limit to reset
+  PASS  a file name slipped in  400
+  PASS  broken JSON  400
+  PASS  bytes that aren't text  400
+  PASS  empty body  400
+  PASS  body of 97 bytes, one too many  413
+  PASS  body of 1 MB  413
+  PASS  Content-Type: text/plain  415
+  PASS  Content-Type: a form  415
+  PASS  Content-Type: text/html  415
+  PASS  from another website  403
+  PASS  from a lookalike website  403
+  ....  waiting 61s for the rate limit to reset
+  ....  waiting 61s for the rate limit to reset
+  PASS  no Origin at all  403
+  PASS  GET  405
+  PASS  PUT  405
+  PASS  DELETE  405
+
+5. A good report is accepted
+  PASS  known reason code  204
+
+6. A rapid burst trips the rate limit
+  ....  waiting 61s for the rate limit to reset
+  ....  25 requests down one connection in 0.5s: 204 204 204 204 204 204 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429
+  PASS  the first ones get through  6 accepted
+  PASS  then it answers 429  19 refused, starting at request 7
+  PASS  nothing but 204 and 429
+  PASS  still refusing at the end
+  PASS  429 says when to come back  Retry-After: 60
+
+7. The same burst, with a new connection every time
+  ....  Cloudflare sees you as 1 visitor, at 1 location
+  ....  waiting 61s for the rate limit to reset
+  ....  40 requests in 2.2s: 204 204 204 204 204 429 429 429 204 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429
+  PASS  nothing but 204 and 429
+  PASS  then it answers 429  6 accepted, 34 refused
+
+52 passed, 0 failed, 0 warnings   finished 19:50:11 UTC

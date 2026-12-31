@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 from datetime import datetime, timezone
+from pathlib import Path
 
 LIVE = "https://tildechicken.com"
 
@@ -30,6 +31,9 @@ LIVE = "https://tildechicken.com"
 LOG_ENDPOINT = "/api/report"
 
 AGENT = "tilde-abuse-checks/1.0"
+# Cloudflare can add a script of its own, but only when something that looks like a browser asks
+BROWSER = {"Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"}
+PAGES = Path(__file__).resolve().parent.parent / "public"
 CANARY = "CANARY-7f3a"                    # goes in every bad payload, so we can spot one being echoed back
 GOOD = {"v": 1, "code": "file_empty"}
 CUT = 0
@@ -185,6 +189,13 @@ def everything_else(base):
         security_headers(f"{path} ({s})", h, page) if s == status else check(path, False, f"expected {status}, got {s}")
     s, h, _ = report(base, body=b"{}")
     security_headers(f"{LOG_ENDPOINT} ({s})", h, False)
+    for path, name in (("/", "index.html"), ("/no-such-page", "404.html")):
+        _, _, body = request(base, path, headers=BROWSER)
+        ours, added = (PAGES / name).read_bytes(), re.findall(rb"<script[^>]+src=[\"'](https?://[^/\"']+)", body)
+        check(f"{path} reaches a browser just as we wrote it", body == ours, "" if body == ours else "someone added a script from " + ", ".join(sorted({a.decode() for a in added})) if added else "it differs from public/" + name + ". Deployed the latest?")
+    if base.startswith("https://"):
+        s, h, _ = request("http://" + base[8:], "/humans.txt?a=1")
+        check("http goes to https", s in (301, 308) and h.get("location") == base + "/humans.txt?a=1", f"{s} {h.get('location', '')}")
 
     section("2. security.txt")
     s, h, b = request(base, "/.well-known/security.txt")

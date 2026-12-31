@@ -1,6 +1,9 @@
 eight live wallpapers made of letters, in your menu bar. free.
 
-**new in 1.8.4:** rich soil has a proper headstone. look closely.
+**new in 1.8.4:**
+
+- rich soil has a proper headstone. look closely.
+- tree run: the eggs used to appear out of nowhere. now the car has a flap at the back, like a hen house, and you can watch each one come out.
 
 **1.8.3:** nothing hangs in mid-air on the lock screen.
 
