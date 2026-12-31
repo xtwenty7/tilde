@@ -28,21 +28,38 @@ enum Look {
     static let air = EdgeInsets(top: 14, leading: 40, bottom: 52, trailing: 40)
     static let posing = CommandLine.arguments.contains("--draw")             // glass can't be photographed from inside, so the pictures get a plain dark sheet
 
-    /// The ~ for the menu bar. A template, so macOS colours it to suit the bar.
+    /// The ~ for the menu bar, with a comb and a beak: the same line as ever, and a hen. A template, so macOS colours it to suit the bar.
+    /// It's a simpler cut than the app's icon. This small, the comb needs a hairline gap under it, or it all runs together.
     static let mark: NSImage = {
-        let picture = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+        let picture = NSImage(size: NSSize(width: 20, height: 20), flipped: true) { _ in
+            guard let pen = NSGraphicsContext.current else { return false }
+            let fit = NSAffineTransform()                                       // the drawing sits in a 32-point circle, so crop to the 23 that hold her
+            fit.scale(by: 20.0 / 23.0)
+            fit.translateX(by: -3.4, yBy: -3.4)
+            fit.concat()
             let line = NSBezierPath()
             line.move(to: NSPoint(x: 7.8, y: 18.6))
             line.curve(to: NSPoint(x: 16, y: 16), controlPoint1: NSPoint(x: 9.5, y: 13.6), controlPoint2: NSPoint(x: 12.9, y: 13))
             line.curve(to: NSPoint(x: 24.2, y: 13.4), controlPoint1: NSPoint(x: 19.1, y: 19), controlPoint2: NSPoint(x: 22.5, y: 18.4))
-            line.lineWidth = 3.1
             line.lineCapStyle = .round
-            var fit = AffineTransform(translationByX: -3, byY: -3)              // the drawing sits in a 32-point circle, so crop to the middle 26
-            fit.append(AffineTransform(scale: 18.0 / 26.0))
-            line.transform(using: fit)
-            line.lineWidth = 3.1 * 18 / 26
-            NSColor.black.setStroke()
-            line.stroke()
+            let beak = NSBezierPath()
+            beak.move(to: NSPoint(x: 11.03, y: 13.05))
+            beak.curve(to: NSPoint(x: 4.4, y: 16), controlPoint1: NSPoint(x: 8.52, y: 13.74), controlPoint2: NSPoint(x: 5.15, y: 14.75))
+            beak.curve(to: NSPoint(x: 7.63, y: 15.86), controlPoint1: NSPoint(x: 5.57, y: 15.87), controlPoint2: NSPoint(x: 6.65, y: 15.83))
+            beak.line(to: NSPoint(x: 8.74, y: 16.53))
+            beak.line(to: NSPoint(x: 11.38, y: 14.3))
+            beak.close()
+            beak.lineJoinStyle = .round
+            func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) { NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)).fill() }
+            func body(_ extra: CGFloat) { line.lineWidth = 2.9 + extra; line.stroke(); beak.lineWidth = 0.3 + extra; beak.stroke(); beak.fill() }
+            pen.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)            // so rubbing out only touches the drawing, and never what's behind it
+            NSColor.black.set()
+            dot(9.2, 11.3, 1.6); dot(11.9, 9.9, 2); dot(14.8, 11.2, 1.65)       // the comb
+            pen.compositingOperation = .clear; body(1)                          // the gap under it
+            pen.compositingOperation = .sourceOver; body(0)
+            pen.compositingOperation = .clear; dot(10.6, 14.6, 0.95)            // her eye
+            pen.compositingOperation = .sourceOver
+            pen.cgContext.endTransparencyLayer()
             return true
         }
         picture.isTemplate = true
